@@ -1,0 +1,5 @@
+## Interface: 16001
+## Title: IngameModelTests
+## Notes: Dev-only probes for the unknowns in docs/3D_MODEL_FRAMEWORK.md. Not part of DingScare.
+## Version: 0.1.0
+IngameModelTests.lua
