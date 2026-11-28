@@ -1,0 +1,289 @@
+//! QML backend: properties, slots, and worker threads for the studio.
+
+use crate::core::{self, Repo};
+use crate::media;
+use qtbridge::{QmlObject, qobject};
+use std::path::PathBuf;
+
+struct Done {
+    log: String,
+    status: String,
+    sheet: Option<String>,
+}
+
+pub struct Backend {
+    log: String,
+    status: String,
+    busy: bool,
+    scares: String,
+    sheet_path: String,
+    repo_root: String,
+    version: String,
+}
+
+impl Default for Backend {
+    fn default() -> Self {
+        Backend {
+            log: "DingScare Studio\n".to_string(),
+            status: "Ready.".to_string(),
+            busy: false,
+            scares: String::new(),
+            sheet_path: String::new(),
+            repo_root: String::new(),
+            version: String::new(),
+        }
+    }
+}
+
+impl Backend {
+    fn append_log(&mut self, text: &str) {
+        if !self.log.is_empty() && !self.log.ends_with('\n') {
+            self.log.push('\n');
+        }
+        self.log.push_str(text.trim_end());
+        self.log.push('\n');
+        if self.log.len() > 60_000 {
+            let keep_from = self.log.len() - 40_000;
+            self.log = self.log[keep_from..].to_string();
+        }
+        self.log_changed();
+    }
+
+    fn refresh_state(&mut self) {
+        match Repo::discover() {
+            Ok(repo) => {
+                self.repo_root = repo.root.to_string_lossy().to_string();
+                self.version = core::toc_version(&repo.toc());
+                self.version_changed();
+                let scares = core::list_all(&repo);
+                self.scares = scares
+                    .iter()
+                    .map(|scare| format!("{}\t{}\t{}", scare.id, scare.kind, scare.source))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                self.scares_changed();
+                self.repo_root_changed();
+            }
+            Err(error) => {
+                self.scares.clear();
+                self.repo_root = error.clone();
+                self.scares_changed();
+                self.repo_root_changed();
+            }
+        }
+    }
+
+    fn start_job<F>(&mut self, label: &str, job: F)
+    where
+        F: FnOnce() -> Result<Done, String> + Send + 'static,
+    {
+        if self.busy {
+            self.append_log("Another job is still running.");
+            return;
+        }
+        self.busy = true;
+        self.busy_changed();
+        self.status = format!("{label}…");
+        self.status_changed();
+        self.append_log(&format!("== {label} =="));
+        let handle = self.get_thread_handle();
+        std::thread::spawn(move || {
+            let result = job();
+            handle.invoke_mut(move |backend: &mut Backend| backend.finish(result));
+        });
+    }
+
+    fn finish(&mut self, result: Result<Done, String>) {
+        match result {
+            Ok(done) => {
+                self.append_log(&done.log);
+                self.status = done.status;
+                if let Some(sheet) = done.sheet {
+                    self.sheet_path = sheet;
+                    self.sheet_path_changed();
+                }
+            }
+            Err(error) => {
+                self.append_log(&format!("ERROR: {error}"));
+                self.status = "Failed. See output.".to_string();
+            }
+        }
+        self.busy = false;
+        self.status_changed();
+        self.busy_changed();
+        self.refresh_state();
+    }
+}
+
+#[qobject(Singleton)]
+impl Backend {
+    qproperty!("log", Member = log, Notify = log_changed);
+    qproperty!("status", Member = status, Notify = status_changed);
+    qproperty!("busy", Member = busy, Notify = busy_changed);
+    qproperty!("scares", Member = scares, Notify = scares_changed);
+    qproperty!("sheetPath", Member = sheet_path, Notify = sheet_path_changed);
+    qproperty!("repoRoot", Member = repo_root, Notify = repo_root_changed);
+    qproperty!("version", Member = version, Notify = version_changed);
+
+    #[qsignal]
+    fn log_changed(&mut self);
+
+    #[qsignal]
+    fn status_changed(&mut self);
+
+    #[qsignal]
+    fn busy_changed(&mut self);
+
+    #[qsignal]
+    fn scares_changed(&mut self);
+
+    #[qsignal]
+    fn sheet_path_changed(&mut self);
+
+    #[qsignal]
+    fn repo_root_changed(&mut self);
+
+    #[qsignal]
+    fn version_changed(&mut self);
+
+
+    #[qslot]
+    fn refresh(&mut self) {
+        self.refresh_state();
+    }
+
+    #[qslot]
+    fn clear_log(&mut self) {
+        self.log.clear();
+        self.log_changed();
+    }
+
+    #[qslot]
+    fn build(&mut self, media_path: &String, asset_id: &String, size: i32, sound: &String, auto_deploy: bool) {
+        let media_path = media_path.trim().to_string();
+        let asset_id = asset_id.trim().to_string();
+        let sound = sound.trim().to_string();
+        if media_path.is_empty() {
+            self.append_log("Pick a GIF or video first.");
+            return;
+        }
+        self.start_job("Building flipbook", move || {
+            let repo = Repo::discover()?;
+            let input = PathBuf::from(&media_path);
+            let report = media::build_from_media(&repo, &input, &asset_id, size as u32, &sound)?;
+            let mut log = format!(
+                "Sheet:    {} ({}x{}, {} frames, {}x{} grid)\nDuration: {:.3} s\nPack:     {}",
+                report.sheet.display(),
+                report.width,
+                report.height,
+                report.frames,
+                report.columns,
+                report.rows,
+                report.duration,
+                repo.user_media_pack().display()
+            );
+            if report.toc_changed {
+                log.push_str("\nTOC:      added Assets.lua");
+            }
+            let mut status = "Built. Deploy skipped.".to_string();
+            if auto_deploy {
+                match core::deploy(&repo, false) {
+                    Ok(output) => {
+                        log.push_str(&format!("\n\n{output}"));
+                        status = "Built and deployed. Run /reload in game.".to_string();
+                    }
+                    Err(error) => {
+                        log.push_str(&format!("\n\nDEPLOY ERROR: {error}"));
+                        status = "Built, but deploy failed.".to_string();
+                    }
+                }
+            }
+            Ok(Done {
+                log,
+                status,
+                sheet: Some(report.sheet.to_string_lossy().to_string()),
+            })
+        });
+    }
+
+    #[qslot]
+    fn deploy(&mut self, purge: bool) {
+        self.start_job(if purge { "Deploying with purge" } else { "Deploying" }, move || {
+            let repo = Repo::discover()?;
+            let output = core::deploy(&repo, purge)?;
+            Ok(Done {
+                log: output,
+                status: "Deployed. Run /reload in game.".to_string(),
+                sheet: None,
+            })
+        });
+    }
+
+    #[qslot]
+    fn remove(&mut self, asset_id: &String) {
+        let id = asset_id.trim().to_string();
+        if id.is_empty() {
+            self.append_log("Select a scare first.");
+            return;
+        }
+        self.start_job("Removing scare", move || {
+            let repo = Repo::discover()?;
+            let report = core::remove_scare(&repo, &id)?;
+            let mut log = format!("Removed {id}: {} block(s).", report.blocks);
+            for pack in &report.packs {
+                log.push_str(&format!("\nPack:    {}", pack.display()));
+            }
+            if report.finale_cleared {
+                log.push_str("\nFinale:  cleared");
+            }
+            for path in &report.deleted {
+                log.push_str(&format!("\nDeleted: {}", path.display()));
+            }
+            for kept in &report.kept {
+                log.push_str(&format!("\nKept:    {kept}"));
+            }
+            log.push_str("\nDeploy to apply the removal to the live addon.");
+            Ok(Done {
+                log,
+                status: format!("Removed {id}."),
+                sheet: None,
+            })
+        });
+    }
+
+    #[qslot]
+    fn package_release(&mut self, version: &String) {
+        let version = version.trim().to_string();
+        self.start_job("Building release zips", move || {
+            let repo = Repo::discover()?;
+            let requested = if version.is_empty() { None } else { Some(version.as_str()) };
+            let report = core::package_release(&repo, requested)?;
+            let mut log = format!("Version: {}\n", report.version);
+            for (path, size) in &report.files {
+                log.push_str(&format!("Wrote:   {} ({:.1} MB)\n", path.display(), *size as f64 / 1_048_576.0));
+            }
+            for warning in &report.warnings {
+                log.push_str(&format!("Warning: {warning}\n"));
+            }
+            log.push_str("Upload the zips from dist/ to the matching CurseForge projects.");
+            Ok(Done {
+                log,
+                status: "Release zips built in dist/.".to_string(),
+                sheet: None,
+            })
+        });
+    }
+
+    #[qslot]
+    fn run_tests(&mut self) {
+        self.start_job("Running tests", move || {
+            let repo = Repo::discover()?;
+            let output = core::run_tests(&repo)?;
+            Ok(Done {
+                log: output,
+                status: "Tests passed.".to_string(),
+                sheet: None,
+            })
+        });
+    }
+}

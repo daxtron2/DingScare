@@ -1,0 +1,88 @@
+mod backend;
+mod core;
+mod media;
+
+use qtbridge::QApp;
+
+fn run_cli(args: &[String]) -> Result<(), String> {
+    let repo = core::Repo::discover()?;
+    match args[1].as_str() {
+        "--list" => {
+            for scare in core::list_all(&repo) {
+                println!("{}\t{}\t{}", scare.id, scare.kind, scare.source);
+            }
+            Ok(())
+        }
+        "--build" => {
+            if args.len() < 6 {
+                return Err("usage: dingscare-studio --build <media> <id> <size> <sound>".to_string());
+            }
+            let size = args[4].parse::<u32>().map_err(|e| format!("size: {e}"))?;
+            let report = media::build_from_media(
+                &repo,
+                std::path::Path::new(&args[2]),
+                &args[3],
+                size,
+                &args[5],
+            )?;
+            println!(
+                "Sheet:    {} ({}x{}, {} frames, {}x{} grid)\nDuration: {:.3} s",
+                report.sheet.display(),
+                report.width,
+                report.height,
+                report.frames,
+                report.columns,
+                report.rows,
+                report.duration
+            );
+            Ok(())
+        }
+        "--remove" => {
+            if args.len() < 3 {
+                return Err("usage: dingscare-studio --remove <id>".to_string());
+            }
+            let report = core::remove_scare(&repo, &args[2])?;
+            println!("Removed {} block(s).", report.blocks);
+            for path in report.deleted {
+                println!("Deleted: {}", path.display());
+            }
+            Ok(())
+        }
+        "--package" => {
+            let version = args.get(2).map(String::as_str);
+            let report = core::package_release(&repo, version)?;
+            println!("Version: {}", report.version);
+            for (path, size) in &report.files {
+                println!("Wrote:   {} ({:.1} MB)", path.display(), *size as f64 / 1_048_576.0);
+            }
+            for warning in &report.warnings {
+                println!("Warning: {warning}");
+            }
+            Ok(())
+        }
+        "--deploy" => {
+            let purge = args.iter().any(|arg| arg == "--purge");
+            print!("{}", core::deploy(&repo, purge)?);
+            Ok(())
+        }
+        other => Err(format!("unknown command {other}")),
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() > 1 {
+        match run_cli(&args) {
+            Ok(()) => return,
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        }
+    }
+
+    QApp::new()
+        .register::<backend::Backend>()
+        .load_qml(include_bytes!("Main.qml"))
+        .run();
+}

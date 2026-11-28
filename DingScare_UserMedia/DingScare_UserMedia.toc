@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: DingScare User Media
+## Version: 0.0.1
+## Notes: Your own DingScare assets. DingScare updates never touch this folder.
+## Dependencies: DingScare
+
+Assets.lua

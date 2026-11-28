@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: DingScare
+## Notes: A jump scare on every level-up.
+## Version: 0.0.1
+## X-License: MIT
+## SavedVariables: DingScareDB
+## SavedVariablesPerCharacter: DingScareCharDB
+
+Config.lua
+Logic.lua
+Player.lua
+Core.lua
+Options.lua
+DefaultPack.lua

@@ -1,0 +1,13 @@
+[package]
+name = "dingscare_studio"
+version = "0.1.0"
+edition = "2024"
+description = "User-facing toolbox for the DingScare addon"
+
+[dependencies]
+qtbridge = "=0.4.1"
+image = { version = "0.25", default-features = false, features = ["png", "gif", "jpeg"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = 2
