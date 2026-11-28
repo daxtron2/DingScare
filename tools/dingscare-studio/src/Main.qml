@@ -531,6 +531,7 @@ ApplicationWindow {
                         anchors.centerIn: parent
                         text: navItem.modelData
                         color: app.tab === navItem.index || navHover.hovered ? app.cText : app.cMuted
+                        opacity: app.studio.busy ? 0.5 : 1.0
                         font.pixelSize: 13
                         font.weight: app.tab === navItem.index ? Font.DemiBold : Font.Normal
                     }
@@ -544,6 +545,7 @@ ApplicationWindow {
                     }
                     MouseArea {
                         anchors.fill: parent
+                        enabled: !app.studio.busy
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             navItem.forceActiveFocus()
@@ -809,7 +811,7 @@ ApplicationWindow {
                                     Layout.maximumWidth: 300
                                 }
                                 StudioButton {
-                                    text: "Remove"
+                                    text: studio.busy ? "Removing…" : "Remove"
                                     danger: true
                                     tip: "Delete this sound. Sounds still used by a scare are refused."
                                     onClicked: studio.delete_sound(soundRow.parts[0])
@@ -1042,12 +1044,12 @@ ApplicationWindow {
                     }
                     Item { Layout.fillWidth: true }
                     StudioButton {
-                        text: "Refresh"
+                        text: studio.busy ? "Reading…" : "Refresh"
                         tip: "Re-read DefaultPack.lua and the UserMedia pack."
                         onClicked: studio.refresh()
                     }
                     StudioButton {
-                        text: "Deploy"
+                        text: studio.busy ? "Working…" : "Deploy"
                         tip: "Copy the addon into the live Forever folder."
                         onClicked: studio.deploy(purgeCheck.checked)
                     }
@@ -1243,12 +1245,12 @@ ApplicationWindow {
                                 tip: "Mirror the addon folder, deleting files that no longer exist in the repo."
                             }
                             StudioButton {
-                                text: "Deploy"
+                                text: studio.busy ? "Working…" : "Deploy"
                                 tip: "Copy the addon into the live Forever AddOns folder."
                                 onClicked: studio.deploy(purgeMain.checked)
                             }
                             StudioButton {
-                                text: "Run tests"
+                                text: studio.busy ? "Running…" : "Run tests"
                                 tip: "Run the Lua spec suite and luacheck."
                                 onClicked: studio.run_tests()
                             }
@@ -1338,7 +1340,7 @@ ApplicationWindow {
                         RowLayout {
                             spacing: 10
                             StudioButton {
-                                text: "Build release zips"
+                                text: studio.busy ? "Working…" : "Build release zips"
                                 primary: true
                                 tip: "Write dist/DingScare-<version>.zip and, when present, the UserMedia zip."
                                 onClicked: studio.package_release(releaseVersionField.text)
@@ -1609,7 +1611,7 @@ ApplicationWindow {
                     onClicked: editDialog.reject()
                 }
                 StudioButton {
-                    text: "Save"
+                    text: studio.busy ? "Saving…" : "Save"
                     primary: true
                     onClicked: editDialog.accept()
                 }
@@ -1680,7 +1682,7 @@ ApplicationWindow {
                     onClicked: removeDialog.reject()
                 }
                 StudioButton {
-                    text: "Remove"
+                    text: studio.busy ? "Removing…" : "Remove"
                     danger: true
                     onClicked: removeDialog.accept()
                 }
