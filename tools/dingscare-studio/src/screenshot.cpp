@@ -41,6 +41,8 @@ double g_dpr = 1.0;
 bool g_scheduled = false;
 int g_tabs = 0;
 bool g_space = false;
+int g_clickX = -1;
+int g_clickY = -1;
 
 QQuickWindow *quickWindow()
 {
@@ -98,6 +100,21 @@ void sendKey(int key)
     QCoreApplication::sendEvent(window, &release);
 }
 
+void sendClick()
+{
+    QQuickWindow *window = quickWindow();
+    if (!window || g_clickX < 0)
+        return;
+    const QPointF local(g_clickX, g_clickY);
+    const QPointF global = window->mapToGlobal(local.toPoint());
+    QMouseEvent press(QEvent::MouseButtonPress, local, global, Qt::LeftButton, Qt::LeftButton,
+                      Qt::NoModifier);
+    QCoreApplication::sendEvent(window, &press);
+    QMouseEvent release(QEvent::MouseButtonRelease, local, global, Qt::LeftButton, Qt::NoButton,
+                        Qt::NoModifier);
+    QCoreApplication::sendEvent(window, &release);
+}
+
 int g_keysSent = 0;
 bool g_spaceSent = false;
 
@@ -113,7 +130,11 @@ void sendNextKey()
     if (g_space && !g_spaceSent) {
         g_spaceSent = true;
         sendKey(Qt::Key_Space);
+        QTimer::singleShot(120, sendClick);
+        return;
     }
+    if (g_clickX >= 0)
+        QTimer::singleShot(120, sendClick);
 }
 
 void attach()
@@ -127,7 +148,7 @@ void attach()
         if (g_scheduled)
             return;
         g_scheduled = true;
-        if (g_tabs > 0 || g_space)
+        if (g_tabs > 0 || g_space || g_clickX >= 0)
             QTimer::singleShot(400, sendNextKey);
         QTimer::singleShot(g_delayMs, grab);
     }, Qt::QueuedConnection);
@@ -135,7 +156,8 @@ void attach()
 
 } // namespace
 
-extern "C" void ds_screenshot_start(const char *path, int delay_ms, int width, int height, int tabs, int space)
+extern "C" void ds_screenshot_start(const char *path, int delay_ms, int width, int height, int tabs,
+                                    int space, int click_x, int click_y)
 {
     g_path = QString::fromUtf8(path);
     g_delayMs = delay_ms;
@@ -143,6 +165,8 @@ extern "C" void ds_screenshot_start(const char *path, int delay_ms, int width, i
     g_requestedHeight = height;
     g_tabs = tabs;
     g_space = space != 0;
+    g_clickX = click_x;
+    g_clickY = click_y;
     QTimer::singleShot(0, attach);
     // Never hang: grab anyway if no frame swap arrives.
     QTimer::singleShot(15000, []() { grab(); });

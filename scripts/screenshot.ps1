@@ -7,6 +7,7 @@ param(
     [string]$Dialog = "",
     [int]$Tabs = 0,
     [switch]$Space,
+    [string]$Click = "",
     [switch]$Desktop,
     [switch]$NoBuild
 )
@@ -79,6 +80,11 @@ if ($Tabs -gt 0) {
 }
 if ($Space) {
     $arguments += "--screenshot-space"
+}
+if ($Click) {
+    # `-Click 95,79` binds as "95 79"; the binary wants one "X,Y" argument.
+    $clickValue = $Click -replace '\s+', ','
+    $arguments += @("--screenshot-click", $clickValue)
 }
 if (-not $Desktop) {
     $env:QT_QPA_PLATFORM = "offscreen"

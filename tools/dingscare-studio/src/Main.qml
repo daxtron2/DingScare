@@ -62,6 +62,8 @@ ApplicationWindow {
         if (screenshotTab >= 0)
             tab = screenshotTab
         studio.refresh()
+        // A window launched by the single-file launcher can come up behind the foreground lock.
+        app.requestActivate()
         if (screenshotDialog >= 0)
             openEditDialogForScreenshot()
     }

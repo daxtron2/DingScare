@@ -10,6 +10,8 @@ unsafe extern "C" {
         height: i32,
         tabs: i32,
         space: i32,
+        click_x: i32,
+        click_y: i32,
     );
     fn ds_screenshot_status() -> i32;
     fn ds_screenshot_width() -> i32;
@@ -28,6 +30,7 @@ pub struct Options {
     pub dialog: Option<i32>,
     pub tabs: i32,
     pub space: bool,
+    pub click: Option<(i32, i32)>,
 }
 
 /// Parses `--screenshot` and its modifiers. Returns `None` when the flag is absent.
@@ -43,6 +46,7 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
     let mut dialog: Option<i32> = None;
     let mut tabs: i32 = 0;
     let mut space = false;
+    let mut click: Option<(i32, i32)> = None;
 
     let mut index = 1;
     while index < args.len() {
@@ -111,6 +115,24 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
                 }
             }
             "--screenshot-space" => space = true,
+            "--screenshot-click" => {
+                index += 1;
+                let value = args
+                    .get(index)
+                    .ok_or("--screenshot-click needs X,Y")?;
+                let (x, y) = value
+                    .split_once(',')
+                    .ok_or_else(|| format!("--screenshot-click: expected X,Y, got {value}"))?;
+                let x = x
+                    .trim()
+                    .parse::<i32>()
+                    .map_err(|error| format!("--screenshot-click X: {error}"))?;
+                let y = y
+                    .trim()
+                    .parse::<i32>()
+                    .map_err(|error| format!("--screenshot-click Y: {error}"))?;
+                click = Some((x, y));
+            }
             other => return Err(format!("unsupported argument {other}")),
         }
         index += 1;
@@ -128,6 +150,7 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
         dialog,
         tabs,
         space,
+        click,
     }))
 }
 
@@ -212,12 +235,11 @@ pub fn start(options: &Options) {
     let c_path = CString::new(path.as_bytes()).unwrap_or_default();
     let (width, height) = options.size.unwrap_or((0, 0));
     // Injected keys start 400 ms after the first frame, 70 ms apart, so the grab waits for the last one.
-    let delay = if options.tabs > 0 || options.space {
-        let needed = 400 + options.tabs.max(0) as u64 * 70 + 400;
-        options.delay_ms.max(needed)
-    } else {
-        options.delay_ms
-    };
+    let mut delay = options.delay_ms;
+    if options.tabs > 0 || options.space || options.click.is_some() {
+        delay = delay.max(400 + options.tabs.max(0) as u64 * 70 + 500);
+    }
+    let (click_x, click_y) = options.click.unwrap_or((-1, -1));
     unsafe {
         ds_screenshot_start(
             c_path.as_ptr(),
@@ -226,6 +248,8 @@ pub fn start(options: &Options) {
             height.min(i32::MAX as u32) as i32,
             options.tabs,
             options.space as i32,
+            click_x,
+            click_y,
         );
     }
 }
