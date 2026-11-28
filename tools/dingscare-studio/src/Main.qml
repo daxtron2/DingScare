@@ -1410,7 +1410,12 @@ ApplicationWindow {
                     selectionColor: app.cAccent
                     font.family: "Consolas"
                     font.pixelSize: 12
-                    background: Rectangle { color: app.cLog; radius: 6 }
+                    background: Rectangle {
+                        color: app.cLog
+                        radius: 6
+                        border.width: logArea.activeFocus ? 2 : 0
+                        border.color: app.cAccent
+                    }
                     onTextChanged: cursorPosition = length
                 }
             }
@@ -1495,7 +1500,7 @@ ApplicationWindow {
             implicitHeight: 44
             Text {
                 anchors.left: parent.left
-                anchors.leftMargin: 16
+                anchors.leftMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 text: editDialog.title
                 color: app.cText
@@ -1646,7 +1651,7 @@ ApplicationWindow {
             implicitHeight: 44
             Text {
                 anchors.left: parent.left
-                anchors.leftMargin: 16
+                anchors.leftMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 text: removeDialog.title
                 color: app.cText
