@@ -74,6 +74,20 @@ fn install() -> io::Result<PathBuf> {
     Ok(target.join(APP_EXE))
 }
 
+/// The repo the launcher itself lives in, if any. The extracted app cannot see it
+/// from its cache directory, so the launcher hands the path over.
+fn repo_root() -> Option<PathBuf> {
+    let mut dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    loop {
+        if dir.join("DingScare").join("DingScare.toc").is_file() {
+            return Some(dir);
+        }
+        if !dir.pop() {
+            return None;
+        }
+    }
+}
+
 fn report(message: &str) {
     #[cfg(windows)]
     unsafe {
@@ -102,6 +116,9 @@ fn main() {
     child.args(std::env::args().skip(1));
     if let Ok(cwd) = std::env::current_dir() {
         child.current_dir(cwd);
+    }
+    if let Some(root) = repo_root() {
+        child.env("DINGSCARE_REPO", root);
     }
     #[cfg(windows)]
     child.creation_flags(0x08000000); // CREATE_NO_WINDOW: the child is a console binary.

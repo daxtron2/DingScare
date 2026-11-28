@@ -127,6 +127,14 @@ fn run_cli(args: &[String]) -> Result<(), String> {
 }
 
 fn main() {
+    // The single-file launcher hands over the repo it was started from, so a shortcut
+    // with a foreign working directory still finds the packs.
+    if let Some(root) = std::env::var_os("DINGSCARE_REPO") {
+        let root = std::path::PathBuf::from(root);
+        if root.join("DingScare").join("DingScare.toc").is_file() {
+            let _ = std::env::set_current_dir(&root);
+        }
+    }
     let args: Vec<String> = std::env::args().collect();
     let screenshot = match screenshot::parse(&args) {
         Ok(options) => options,
