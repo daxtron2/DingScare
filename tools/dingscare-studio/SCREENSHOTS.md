@@ -10,6 +10,7 @@ Agents run one of these and read the path it prints:
 
 ```powershell
 scripts/screenshot.ps1 -Out shot.png -Size 900x700 -Scale 1.0
+scripts/screenshot.ps1 -Out audio.png -Tab audio
 ```
 
 ```sh
@@ -28,6 +29,7 @@ Windows platform. The shell script covers non-Windows hosts.
 | `--screenshot-delay-ms <n>` | Delay after the first frame; default 500 |
 | `--screenshot-scale <f>` | `QT_SCALE_FACTOR`; default 1.0 in screenshot mode |
 | `--screenshot-size <W>x<H>` | Window size in device-independent pixels before the grab |
+| `--screenshot-tab <name>` | Start on `image`, `audio`, `flipbook`, `library`, `maintenance` or `release` |
 
 Output is printed as the absolute path, then `WxH (devicePixelRatio N)`.
 Exit code is 0 on success, non-zero on failure (2 no window, 3 null image, 4 save failed).
@@ -66,3 +68,5 @@ Exit code is 0 on success, non-zero on failure (2 no window, 3 null image, 4 sav
 - Only the first `QQuickWindow` found is captured. Do not open a second top-level window
   while a screenshot is requested.
 - Animations are captured at the moment of the grab; mid-transition frames are expected.
+- A screenshot is always a fresh process. Mouse or keyboard input on the desktop window does
+  not affect it; drive the UI with flags such as `--screenshot-tab`.

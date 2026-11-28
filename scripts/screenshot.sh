@@ -24,6 +24,7 @@ fi
 out="${1:-$studio/target/screenshot.png}"
 size="${2:-900x700}"
 scale="${3:-1.0}"
+tab="${4:-}"
 
 if [ ! -x "$exe" ]; then
     (cd "$studio" && cargo build --release)
@@ -34,5 +35,9 @@ if [ -z "${QT_QPA_PLATFORM:-}" ]; then
     export QT_QPA_PLATFORM
 fi
 
-"$exe" --screenshot "$out" --screenshot-size "$size" --screenshot-scale "$scale"
+if [ -n "$tab" ]; then
+    "$exe" --screenshot "$out" --screenshot-size "$size" --screenshot-scale "$scale" --screenshot-tab "$tab"
+else
+    "$exe" --screenshot "$out" --screenshot-size "$size" --screenshot-scale "$scale"
+fi
 printf '%s\n' "$out"

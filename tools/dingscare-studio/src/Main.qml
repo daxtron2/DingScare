@@ -16,6 +16,8 @@ ApplicationWindow {
     // Set from Rust before the component completes when --screenshot-size is used.
     property int screenshotWidth: 0
     property int screenshotHeight: 0
+    // Set from Rust by --screenshot-tab; -1 keeps the default tab.
+    property int screenshotTab: -1
     width: screenshotWidth > 0 ? screenshotWidth : Math.max(320, Math.min(1120, availW - 32))
     height: screenshotHeight > 0 ? screenshotHeight : Math.max(240, Math.min(860, availH - 70))
     minimumWidth: screenshotWidth > 0 ? Math.min(860, screenshotWidth) : 860
@@ -37,7 +39,13 @@ ApplicationWindow {
     readonly property color cAccent: "#e0524a"
     readonly property color cGreen: "#7dc47f"
 
-    Component.onCompleted: studio.refresh()
+    Component.onCompleted: {
+        if (screenshotTab >= 5)
+            developerMode = true
+        if (screenshotTab >= 0)
+            tab = screenshotTab
+        studio.refresh()
+    }
 
     function localPath(url) {
         var value = url.toString()

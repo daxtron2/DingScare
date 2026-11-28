@@ -17,6 +17,7 @@ pub struct Options {
     pub delay_ms: u64,
     pub scale: f32,
     pub size: Option<(u32, u32)>,
+    pub tab: Option<i32>,
 }
 
 /// Parses `--screenshot` and its modifiers. Returns `None` when the flag is absent.
@@ -28,6 +29,7 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
     let mut delay_ms: u64 = 500;
     let mut scale: Option<f32> = None;
     let mut size: Option<(u32, u32)> = None;
+    let mut tab: Option<i32> = None;
 
     let mut index = 1;
     while index < args.len() {
@@ -69,6 +71,13 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
                     .ok_or("--screenshot-size needs WxH")?;
                 size = Some(parse_size(value)?);
             }
+            "--screenshot-tab" => {
+                index += 1;
+                let value = args
+                    .get(index)
+                    .ok_or("--screenshot-tab needs a tab name")?;
+                tab = Some(parse_tab(value)?);
+            }
             other => return Err(format!("unsupported argument {other}")),
         }
         index += 1;
@@ -82,7 +91,25 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
         delay_ms,
         scale: scale.unwrap_or(1.0),
         size,
+        tab,
     }))
+}
+
+fn parse_tab(value: &str) -> Result<i32, String> {
+    let index = match value.to_ascii_lowercase().as_str() {
+        "image" => 0,
+        "audio" => 1,
+        "flipbook" => 2,
+        "library" => 3,
+        "maintenance" => 4,
+        "release" | "developer" => 5,
+        other => {
+            return Err(format!(
+                "--screenshot-tab: expected image, audio, flipbook, library, maintenance or release, got {other}"
+            ));
+        }
+    };
+    Ok(index)
 }
 
 fn parse_size(value: &str) -> Result<(u32, u32), String> {

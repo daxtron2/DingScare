@@ -100,7 +100,8 @@ In-game checks need the author. You cannot run the game client. When a task need
 - To see the UI, run `scripts/screenshot.ps1` (or `scripts/screenshot.sh`) and read the PNG path it prints.
 - Run it after any change to QML or to UI-affecting Rust.
 - Never use desktop screenshots, window-region capture, or coordinate guessing; 4K display scaling makes them wrong.
-- Pass `-Size 900x700 -Scale 1.0` when a specific size matters. The shell script takes the same values as arguments.
+- Pass `-Size 900x700 -Scale 1.0` when a specific size matters, and `-Tab audio` to capture another tab. The shell script takes the same values as arguments.
+- Screenshots run in a fresh process. Set state with flags; clicks on the desktop window do nothing.
 - Keep the offscreen default: it forces the software backend and real fonts. Use `-Desktop` only to check the normal window.
 - If the PNG is blank or content is missing, read `tools/dingscare-studio/SCREENSHOTS.md` before calling it a UI bug.
 - If the script fails, fix it or report it. Do not fall back to desktop capture.

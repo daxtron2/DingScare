@@ -156,6 +156,9 @@ fn main() {
         app.set_initial_property("screenshotWidth", &(width as i32));
         app.set_initial_property("screenshotHeight", &(height as i32));
     }
+    if let Some(tab) = screenshot.as_ref().and_then(|options| options.tab) {
+        app.set_initial_property("screenshotTab", &tab);
+    }
     app.load_qml(include_bytes!("Main.qml"));
     if let Some(options) = &screenshot {
         screenshot::start(options);
