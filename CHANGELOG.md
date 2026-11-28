@@ -2,17 +2,19 @@
 
 ## Unreleased
 
+- Studio Library has an Edit dialog for an individual scare's managed sound, duration, and default geometry, without rebuilding its visual media.
+- Removed the finale concept from the addon and Studio, including `SetFinale`, the finale command, max-level finale branching, and the `finaleOnly` pool filter.
 - Removed all built-in placeholder scares and their media. `DefaultPack.lua` is intentionally empty; scares come from user packs. The two custom scares now use sound files copied into `DingScare_UserMedia/media/sounds/`.
 - Project structure and design docs.
 - T-01: TOC pinned to interface 16001 and the client checks are listed for the author.
 - T-02: SavedVariables defaults, schema version, migration hook, and per-character settings switch.
 - T-03: Tier, picker, delay, validation, and profile logic with the offline spec suite passing.
-- T-04: Asset registry, `Register`, `SetFinale`, and `GetAssets`, usable before `ADDON_LOADED`.
-- T-05: `PLAYER_LEVEL_UP` trigger, finale at the cap, tier pick, delay scheduling, and overlap handling.
+- T-04: Asset registry, `Register`, and `GetAssets`, usable before `ADDON_LOADED`.
+- T-05: `PLAYER_LEVEL_UP` trigger, random pick, delay scheduling, and overlap handling.
 - T-06: WorldFrame-parented scare frame, texture placement, sound on Master, and cleanup.
-- T-07: Slash commands for help, test, finale, sim, and options, plus the settings panel shell.
+- T-07: Slash commands for help, test, sim, and options, plus the settings panel shell.
 - T-08: Generated placeholder images, sounds, and a 4x4 numbered flipbook sheet.
-- Placeholder scares use the same marked block format as custom scares, so Studio lists and removes both; built-in removal rewrites DefaultPack.lua, keeps bundled placeholder media, and clears a removed finale line. Saved per-scare settings for a removed id stay behind and are reused if the same id is added again.
+- Placeholder scares use the same marked block format as custom scares, so Studio lists and removes both; built-in removal rewrites DefaultPack.lua and keeps bundled placeholder media. Saved per-scare settings for a removed id stay behind and are reused if the same id is added again.
 - Hover tooltips describe the addon panel controls and the Studio fields/buttons.
 - Custom scares moved out of the base addon into `DingScare_UserMedia/Assets.lua` and `DingScare_UserMedia/media/flipbooks`; the base addon now registers only placeholders, and deploy copies both addons.
 - Studio has Image, Audio, and Flipbook tabs: create image scares, import and manage reusable sounds, and build/register flipbook scares. All new media and blocks stay under `DingScare_UserMedia`; the old Build tab is gone.

@@ -40,6 +40,7 @@ venv/
 .DS_Store
 Thumbs.db
 .omp/
+.cache/
 WATCHDOG.yml
 
 # No media or binary assets in git.

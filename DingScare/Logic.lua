@@ -1,5 +1,5 @@
 -- Logic.lua
--- Pure functions: validation, pool, picker, delay, finale check, layout math.
+-- Pure functions: validation, pool, picker, delay, layout math.
 -- No WoW API. See docs/DESIGN.md and docs/TASKS.md.
 
 local ADDON_NAME, ns = ... -- luacheck: ignore 211
@@ -41,7 +41,7 @@ function Logic.BuildPool(assets, disabled)
 	local pool = {}
 	for key, asset in pairs(assets) do
 		local id = type(key) == "number" and asset.id or key
-		if not asset.finaleOnly and not (disabled and disabled[id]) then
+		if not (disabled and disabled[id]) then
 			pool[#pool + 1] = asset
 		end
 	end
@@ -121,10 +121,6 @@ function Logic.RandomDelay(minDelay, maxDelay, rng)
 		return lo
 	end
 	return lo + (hi - lo) * rng()
-end
-
-function Logic.IsFinale(level, cap)
-	return cap ~= nil and cap > 0 and level == cap
 end
 
 local function validateSound(sound)

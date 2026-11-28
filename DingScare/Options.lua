@@ -26,7 +26,6 @@ local SLIDER_WIDTH = 186
 local HELP = {
 	"DingScare commands:",
 	"  /dingscare test - play a random enabled scare and show it in the panel",
-	"  /dingscare finale - play the finale",
 	"  /dingscare sim <level> - run the level-up path",
 	"  /dingscare options - open the options panel",
 }
@@ -1023,10 +1022,6 @@ function Options.HandleSlash(input)
 			Options.FocusAsset(asset.id)
 		else
 			print("DingScare: no enabled scares")
-		end
-	elseif command == "finale" then
-		if not Core.PlayFinale() then
-			print("DingScare: no finale scare is registered")
 		end
 	elseif command == "sim" then
 		local level = parseLevel(argument)

@@ -11,6 +11,17 @@ struct Done {
     sheet: Option<String>,
 }
 
+fn optional_number(field: &str, value: &str) -> Result<Option<Option<f64>>, String> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(Some(None));
+    }
+    value
+        .parse::<f64>()
+        .map(|value| Some(Some(value)))
+        .map_err(|_| format!("{field} must be a number or empty."))
+}
+
 pub struct Backend {
     log: String,
     status: String,
@@ -58,9 +69,24 @@ impl Backend {
                 self.version = core::toc_version(&repo.toc());
                 self.version_changed();
                 let scares = core::list_all(&repo);
+                let number =
+                    |value: Option<f64>| value.map(|value| format!("{value}")).unwrap_or_default();
                 self.scares = scares
                     .iter()
-                    .map(|scare| format!("{}\t{}\t{}", scare.id, scare.kind, scare.source))
+                    .map(|scare| {
+                        format!(
+                            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                            scare.id,
+                            scare.kind,
+                            scare.source,
+                            scare.sound,
+                            number(scare.duration),
+                            number(scare.x),
+                            number(scare.y),
+                            number(scare.width),
+                            number(scare.height)
+                        )
+                    })
                     .collect::<Vec<_>>()
                     .join("\n");
                 self.scares_changed();
@@ -331,6 +357,98 @@ impl Backend {
     }
 
     #[qslot]
+    fn assign_sound(&mut self, asset_id: &String, sound: &String) {
+        let asset_id = asset_id.trim().to_string();
+        let sound = sound.trim().to_string();
+        if asset_id.is_empty() {
+            self.append_log("Select a scare first.");
+            return;
+        }
+        if sound.is_empty() {
+            self.append_log("Select a managed sound first.");
+            return;
+        }
+        self.start_job("Assigning scare sound", move || {
+            let repo = Repo::discover()?;
+            let pack = core::set_scare_sound(&repo, &asset_id, &sound)?;
+            Ok(Done {
+                log: format!(
+                    "Scare:   {asset_id}\nSound:   {sound}\nPack:    {}",
+                    pack.display()
+                ),
+                status: format!("Updated sound for {asset_id}."),
+                sheet: None,
+            })
+        });
+    }
+
+    #[qslot]
+    fn save_scare(
+        &mut self,
+        asset_id: &String,
+        sound: &String,
+        duration: &String,
+        x: &String,
+        y: &String,
+        width: &String,
+        height: &String,
+    ) {
+        let asset_id = asset_id.trim().to_string();
+        let sound = sound.trim().to_string();
+        if asset_id.is_empty() {
+            self.append_log("Select a scare first.");
+            return;
+        }
+        let edit = core::ScareEdit {
+            sound,
+            duration: match optional_number("Duration", duration) {
+                Ok(value) => value,
+                Err(error) => {
+                    self.append_log(&error);
+                    return;
+                }
+            },
+            x: match optional_number("X", x) {
+                Ok(value) => value,
+                Err(error) => {
+                    self.append_log(&error);
+                    return;
+                }
+            },
+            y: match optional_number("Y", y) {
+                Ok(value) => value,
+                Err(error) => {
+                    self.append_log(&error);
+                    return;
+                }
+            },
+            width: match optional_number("Width", width) {
+                Ok(value) => value,
+                Err(error) => {
+                    self.append_log(&error);
+                    return;
+                }
+            },
+            height: match optional_number("Height", height) {
+                Ok(value) => value,
+                Err(error) => {
+                    self.append_log(&error);
+                    return;
+                }
+            },
+        };
+        self.start_job("Saving scare settings", move || {
+            let repo = Repo::discover()?;
+            let pack = core::update_scare(&repo, &asset_id, &edit)?;
+            Ok(Done {
+                log: format!("Scare:   {asset_id}\nPack:    {}", pack.display()),
+                status: format!("Saved settings for {asset_id}."),
+                sheet: None,
+            })
+        });
+    }
+
+    #[qslot]
     fn deploy(&mut self, purge: bool) {
         self.start_job(
             if purge {
@@ -363,9 +481,6 @@ impl Backend {
             let mut log = format!("Removed {id}: {} block(s).", report.blocks);
             for pack in &report.packs {
                 log.push_str(&format!("\nPack:    {}", pack.display()));
-            }
-            if report.finale_cleared {
-                log.push_str("\nFinale:  cleared");
             }
             for path in &report.deleted {
                 log.push_str(&format!("\nDeleted: {}", path.display()));

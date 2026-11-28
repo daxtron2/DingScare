@@ -68,6 +68,21 @@ ApplicationWindow {
         return parts.length > 1 ? parts[1] : ""
     }
 
+    function soundIndex(path) {
+        if (!path) return -1
+        for (var index = 0; index < soundOptions.length; index++) {
+            var parts = soundOptions[index].split("\t")
+            if (parts.length > 1 && parts[1] === path) return index
+        }
+        return -1
+    }
+
+    function soundLabel(path) {
+        if (!path) return "No sound"
+        var parts = path.split(/[\\/]/)
+        return parts[parts.length - 1] || path
+    }
+
     component StudioButton: Button {
         id: control
         property bool primary: false
@@ -223,20 +238,39 @@ ApplicationWindow {
     component SoundCombo: ComboBox {
         id: control
         property string tip: ""
+        property bool autoSelect: true
+        property string assignedPath: ""
+        property string unassignedText: "No managed sounds"
         implicitHeight: 34
         implicitWidth: 220
-        enabled: count > 0
+        enabled: count > 0 && !app.studio.busy
         hoverEnabled: true
         font.pixelSize: 13
         model: app.soundOptions
-        onCountChanged: if (currentIndex < 0 && count > 0) currentIndex = 0
-        Component.onCompleted: if (currentIndex < 0 && count > 0) currentIndex = 0
+        function syncAssigned() {
+            currentIndex = app.soundIndex(assignedPath)
+        }
+        onAssignedPathChanged: if (!autoSelect) syncAssigned()
+        onCountChanged: {
+            if (autoSelect) {
+                if (currentIndex < 0 && count > 0) currentIndex = 0
+            } else {
+                syncAssigned()
+            }
+        }
+        Component.onCompleted: {
+            if (autoSelect) {
+                if (currentIndex < 0 && count > 0) currentIndex = 0
+            } else {
+                syncAssigned()
+            }
+        }
         contentItem: Text {
             leftPadding: 10
             rightPadding: 24
             text: control.count > 0 && control.currentIndex >= 0
                 ? control.displayText.split("\t")[0]
-                : "No managed sounds"
+                : control.unassignedText
             color: control.enabled ? "#e8e4dc" : "#66707a"
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
@@ -936,6 +970,13 @@ ApplicationWindow {
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
+                                Text {
+                                    text: app.soundLabel(scareRow.parts[3])
+                                    color: app.cMuted
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                    Layout.preferredWidth: 150
+                                }
                                 Rectangle {
                                     width: 132
                                     height: 22
@@ -948,6 +989,20 @@ ApplicationWindow {
                                         text: (scareRow.parts[1] || "asset") + " · " + (scareRow.parts[2] || "")
                                         color: app.cMuted
                                         font.pixelSize: 10
+                                    }
+                                }
+                                StudioButton {
+                                    text: "Edit"
+                                    tip: "Edit this scare's sound, duration, and default geometry."
+                                    onClicked: {
+                                        editDialog.target = scareRow.parts[0]
+                                        editDialog.soundPath = scareRow.parts[3] || ""
+                                        editDurationField.text = scareRow.parts[4] || ""
+                                        editXField.text = scareRow.parts[5] || ""
+                                        editYField.text = scareRow.parts[6] || ""
+                                        editWidthField.text = scareRow.parts[7] || ""
+                                        editHeightField.text = scareRow.parts[8] || ""
+                                        editDialog.open()
                                     }
                                 }
                                 StudioButton {
@@ -1239,6 +1294,116 @@ ApplicationWindow {
         title: "Import a sound"
         nameFilters: ["Audio (*.ogg *.mp3)", "All files (*)"]
         onAccepted: studio.import_sound(app.localPath(selectedFile))
+    }
+
+    Dialog {
+        id: editDialog
+        property string target: ""
+        property string soundPath: ""
+        width: 560
+        modal: true
+        title: "Edit scare"
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        anchors.centerIn: Overlay.overlay
+        onOpened: editSoundBox.currentIndex = app.soundIndex(editDialog.soundPath)
+        background: Rectangle {
+            color: app.cSurface
+            radius: 10
+            border.width: 1
+            border.color: app.cLine
+        }
+        contentItem: ColumnLayout {
+            width: 520
+            spacing: 9
+
+            Text {
+                text: editDialog.target
+                color: app.cText
+                font.family: "Consolas"
+                font.pixelSize: 13
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+            Text {
+                text: "Sound"
+                color: app.cMuted
+                font.pixelSize: 11
+            }
+            SoundCombo {
+                id: editSoundBox
+                Layout.fillWidth: true
+                autoSelect: false
+                assignedPath: editDialog.soundPath
+                unassignedText: app.soundLabel(editDialog.soundPath)
+                tip: "A managed sound from the Audio tab."
+            }
+            Text {
+                text: "Duration (seconds; blank uses the default)"
+                color: app.cMuted
+                font.pixelSize: 11
+            }
+            StudioField {
+                id: editDurationField
+                Layout.fillWidth: true
+                placeholderText: "Default"
+                tip: "Images: seconds on screen. Flipbooks: animation length."
+            }
+            Text {
+                text: "Default geometry (screen fractions; blank uses the addon defaults)"
+                color: app.cMuted
+                font.pixelSize: 11
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 4
+                columnSpacing: 10
+                rowSpacing: 6
+                Text { text: "X"; color: app.cMuted; font.pixelSize: 10 }
+                Text { text: "Y"; color: app.cMuted; font.pixelSize: 10 }
+                Text { text: "Width"; color: app.cMuted; font.pixelSize: 10 }
+                Text { text: "Height"; color: app.cMuted; font.pixelSize: 10 }
+                StudioField {
+                    id: editXField
+                    Layout.fillWidth: true
+                    placeholderText: "0.5"
+                    tip: "Center X, 0 left to 1 right."
+                }
+                StudioField {
+                    id: editYField
+                    Layout.fillWidth: true
+                    placeholderText: "0.5"
+                    tip: "Center Y, 0 top to 1 bottom."
+                }
+                StudioField {
+                    id: editWidthField
+                    Layout.fillWidth: true
+                    placeholderText: "0.4"
+                    tip: "Width as a screen fraction, above 0."
+                }
+                StudioField {
+                    id: editHeightField
+                    Layout.fillWidth: true
+                    placeholderText: "0.4"
+                    tip: "Height as a screen fraction, above 0."
+                }
+            }
+            Text {
+                text: "These are pack defaults. The in-game editor still owns per-character overrides."
+                color: app.cMuted
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+        }
+        onAccepted: studio.save_scare(
+            editDialog.target,
+            app.soundPath(editSoundBox) || editDialog.soundPath,
+            editDurationField.text,
+            editXField.text,
+            editYField.text,
+            editWidthField.text,
+            editHeightField.text
+        )
     }
 
     Dialog {

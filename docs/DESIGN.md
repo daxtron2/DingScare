@@ -67,14 +67,12 @@ DingScare plays a random audio and visual jump scare on top of the normal level-
 
 1. **Trigger.** Register `PLAYER_LEVEL_UP`. The first payload argument is `level`, a non-nil number holding the new level (fact, from `UnitDocumentation.lua` in the [Forever UI source](https://github.com/Gethe/wow-ui-source/tree/forever)). The event has no secret-value flag, unlike restricted events such as `UNIT_SPELLCAST_START` (fact, same file). The payload should therefore be a plain number inside instances (inference, test in a dungeon).
 2. **Scare model.** A scare is one image or one flipbook sheet plus one sound. It may carry geometry (`x`, `y`, `width`, `height`), all screen fractions. The options panel edits that geometry per asset.
-3. **Level cap.** Read the cap with `GetMaxLevelForPlayerExpansion()`. It exists in the Forever client (fact, from `ExpansionDocumentation.lua`). It should return 60 (inference, check with `/dump GetMaxLevelForPlayerExpansion()`). Do not use `GetMaxPlayerLevel()` for the finale. Blizzard's own comment says it reflects per-player caps (fact, from `GameRulesUtil.lua`). A capped trial account would then see the finale early (inference).
-4. **Per-scare settings.** `x` and `y` are the center of the image. `width` and `height` are fractions of the screen axes, so the same saved values hold across resolutions. The options panel drags the image or its corner handles, and numeric sliders mirror the same four values. Values persist per asset id.
-5. **Asset pool.** Every registered scare that is not `finaleOnly` and not disabled can be drawn. The panel lists them with Preview and Listen buttons.
-6. **Randomization.** Pick uniformly at random from the enabled pool. Never repeat the last N picks (default 2). Pools with N or fewer assets fall back to "not the same as last time". Single-asset pools are exempt.
-7. **On top of the ding.** The default ding plays unmodified. The scare starts after a configurable delay (default 0.3-1.0 s), scheduled with `C_Timer.NewTimer` so it can be cancelled.
-8. **Always fire.** No combat, instance, or mode checks. See section 6 for why this does not cause taint.
-9. **Max-level finale.** When `level == GetMaxLevelForPlayerExpansion()`, play `finale` if it is set. Otherwise draw a normal random scare. The author designs the content.
-10. **Overlapping level-ups.** Cancel the pending timer. Stop the current sound with `StopSound(handle)`. Stop all animation groups. Start the new scare. Do not queue.
+3. **Per-scare settings.** `x` and `y` are the center of the image. `width` and `height` are fractions of the screen axes, so the same saved values hold across resolutions. The options panel drags the image or its corner handles, and numeric sliders mirror the same four values. Values persist per asset id.
+4. **Asset pool.** Every registered scare that is not disabled can be drawn. The panel lists them with Preview and Listen buttons.
+5. **Randomization.** Pick uniformly at random from the enabled pool. Never repeat the last N picks (default 2). Pools with N or fewer assets fall back to "not the same as last time". Single-asset pools are exempt.
+6. **On top of the ding.** The default ding plays unmodified. The scare starts after a configurable delay (default 0.3-1.0 s), scheduled with `C_Timer.NewTimer` so it can be cancelled.
+7. **Always fire.** No combat, instance, or mode checks. See section 6 for why this does not cause taint.
+8. **Overlapping level-ups.** Cancel the pending timer. Stop the current sound with `StopSound(handle)`. Stop all animation groups. Start the new scare. Do not queue.
 
 ## 4. Custom Media
 
@@ -205,12 +203,12 @@ DingScare_UserMedia/   -- template, shipped separately
 
 1. **MVP:** TOC at 16001, event hook, no built-in scares (user packs supply them), per-scare geometry editing, `/dingscare test`.
 2. **v0.2:** No-repeat logic, `FlipBook` player, options panel.
-3. **v0.3:** `Register()` API, `DingScare_UserMedia` template, finale hook.
+3. **v0.3:** `Register()` API and the `DingScare_UserMedia` template.
 4. **v1.0:** Author-supplied default pack, in-game test pass, CurseForge packaging under the Forever game version.
 
 ## 8. Testing
 
-- `/dingscare test` for several scares and the finale
+- `/dingscare test` for several scares
 - 50+ simulated level-ups to check no-repeat logic
 - Rapid back-to-back triggers for overlap handling
 - Clicks pass through the frame in combat, out of combat, and on gamepad cursor

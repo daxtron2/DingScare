@@ -86,6 +86,12 @@ pub struct Scare {
     pub id: String,
     pub kind: String,
     pub source: String,
+    pub sound: String,
+    pub duration: Option<f64>,
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub width: Option<f64>,
+    pub height: Option<f64>,
 }
 
 /// One registered block per BEGIN/END pair. Unknown fields are ignored.
@@ -102,6 +108,12 @@ pub fn list_scares(pack: &Path, source: &str) -> Vec<Scare> {
                 id: String::new(),
                 kind: String::new(),
                 source: source.to_string(),
+                sound: String::new(),
+                duration: None,
+                x: None,
+                y: None,
+                width: None,
+                height: None,
             });
         } else if trimmed.starts_with("-- END DingScare") {
             if let Some(scare) = current.take() {
@@ -114,6 +126,18 @@ pub fn list_scares(pack: &Path, source: &str) -> Vec<Scare> {
                 scare.id = value;
             } else if let Some(value) = quoted_value(trimmed, "type") {
                 scare.kind = value;
+            } else if let Some(value) = quoted_value(trimmed, "sound") {
+                scare.sound = value.replace("\\\\", "\\");
+            } else if let Some(value) = number_value(trimmed, "duration") {
+                scare.duration = Some(value);
+            } else if let Some(value) = number_value(trimmed, "x") {
+                scare.x = Some(value);
+            } else if let Some(value) = number_value(trimmed, "y") {
+                scare.y = Some(value);
+            } else if let Some(value) = number_value(trimmed, "width") {
+                scare.width = Some(value);
+            } else if let Some(value) = number_value(trimmed, "height") {
+                scare.height = Some(value);
             }
         }
     }
@@ -134,6 +158,15 @@ fn quoted_value(line: &str, key: &str) -> Option<String> {
     let rest = line.strip_prefix(&prefix)?;
     let end = rest.find('"')?;
     Some(rest[..end].to_string())
+}
+
+fn number_value(line: &str, key: &str) -> Option<f64> {
+    let prefix = format!("{key} = ");
+    line.strip_prefix(&prefix)?
+        .trim_end_matches(',')
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// Accepts single- or double-escaped Windows paths and returns Lua source form.
@@ -425,6 +458,144 @@ pub fn ensure_header(pack: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn find_block_bounds(lines: &[String], id: &str) -> Option<(usize, usize)> {
+    let start = lines
+        .iter()
+        .position(|line| block_matches(line, "-- BEGIN DingScare", id))?;
+    let offset = lines[start..]
+        .iter()
+        .position(|line| block_matches(line, "-- END DingScare", id))?;
+    Some((start, start + offset))
+}
+
+pub struct ScareEdit {
+    pub sound: String,
+    pub duration: Option<Option<f64>>,
+    pub x: Option<Option<f64>>,
+    pub y: Option<Option<f64>>,
+    pub width: Option<Option<f64>>,
+    pub height: Option<Option<f64>>,
+}
+
+fn set_block_field(
+    lines: &mut Vec<String>,
+    id: &str,
+    key: &str,
+    change: Option<Option<String>>,
+) -> Result<(), String> {
+    let Some(change) = change else {
+        return Ok(());
+    };
+    let (start, end) =
+        find_block_bounds(lines, id).ok_or_else(|| format!("Block {id} disappeared."))?;
+    let prefix = format!("{key} =");
+    let existing = (start + 1..end).find(|index| lines[*index].trim_start().starts_with(&prefix));
+    match (existing, change) {
+        (Some(index), Some(value)) => {
+            let indent_length = lines[index].len() - lines[index].trim_start().len();
+            let indent = lines[index][..indent_length].to_string();
+            lines[index] = format!("{indent}{key} = {value},");
+        }
+        (Some(index), None) => {
+            lines.remove(index);
+        }
+        (None, Some(value)) => {
+            let insert_at = (start + 1..end)
+                .find(|index| lines[*index].trim() == "})")
+                .unwrap_or(end);
+            lines.insert(insert_at, format!("\t{key} = {value},"));
+        }
+        (None, None) => {}
+    }
+    Ok(())
+}
+
+fn validate_unit(label: &str, value: Option<f64>) -> Result<(), String> {
+    if let Some(value) = value {
+        if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+            return Err(format!("{label} must be between 0 and 1."));
+        }
+    }
+    Ok(())
+}
+
+fn validate_size(label: &str, value: Option<f64>) -> Result<(), String> {
+    if let Some(value) = value {
+        if !value.is_finite() || !(0.0 < value && value <= 1.0) {
+            return Err(format!("{label} must be above 0 and at most 1."));
+        }
+    }
+    Ok(())
+}
+
+pub fn update_scare(repo: &Repo, id: &str, edit: &ScareEdit) -> Result<PathBuf, String> {
+    let id = id.trim();
+    let sound = edit.sound.trim();
+    if id.is_empty() {
+        return Err("Asset id is empty.".to_string());
+    }
+    if sound.is_empty() {
+        return Err("Sound path is empty.".to_string());
+    }
+    if sound.contains('\n') || sound.contains('\r') {
+        return Err("Sound path must stay on one line.".to_string());
+    }
+    if let Some(Some(duration)) = edit.duration {
+        if !duration.is_finite() || !(0.1..=10.0).contains(&duration) {
+            return Err("Duration must be between 0.1 and 10 seconds.".to_string());
+        }
+    }
+    validate_unit("x", edit.x.flatten())?;
+    validate_unit("y", edit.y.flatten())?;
+    validate_size("width", edit.width.flatten())?;
+    validate_size("height", edit.height.flatten())?;
+
+    for pack in repo.packs() {
+        if !pack.is_file() {
+            continue;
+        }
+        let text =
+            fs::read_to_string(&pack).map_err(|e| format!("read {}: {e}", pack.display()))?;
+        let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+        if find_block_bounds(&lines, id).is_none() {
+            continue;
+        }
+        set_block_field(&mut lines, id, "sound", Some(Some(lua_string(sound))))?;
+        let change = |value: Option<Option<f64>>| {
+            value.map(|value| value.map(|value| format!("{value:.3}")))
+        };
+        set_block_field(&mut lines, id, "duration", change(edit.duration))?;
+        for (key, value) in [
+            ("x", edit.x),
+            ("y", edit.y),
+            ("width", edit.width),
+            ("height", edit.height),
+        ] {
+            set_block_field(&mut lines, id, key, change(value))?;
+        }
+        let mut updated = lines.join("\n");
+        updated.push('\n');
+        fs::write(&pack, updated).map_err(|e| format!("write {}: {e}", pack.display()))?;
+        return Ok(pack);
+    }
+    Err(format!("No block for {id} in the registered packs."))
+}
+
+pub fn set_scare_sound(repo: &Repo, id: &str, sound: &str) -> Result<PathBuf, String> {
+    update_scare(
+        repo,
+        id,
+        &ScareEdit {
+            sound: sound.to_string(),
+            duration: None,
+            x: None,
+            y: None,
+            width: None,
+            height: None,
+        },
+    )
+}
+
 /// Adds a script line to a TOC when it is missing.
 pub fn ensure_toc_line(toc: &Path, file_name: &str) -> Result<bool, String> {
     let text = fs::read_to_string(toc).map_err(|e| format!("read {}: {e}", toc.display()))?;
@@ -446,7 +617,6 @@ pub struct RemoveReport {
     pub deleted: Vec<PathBuf>,
     pub kept: Vec<String>,
     pub packs: Vec<PathBuf>,
-    pub finale_cleared: bool,
 }
 
 fn block_matches(line: &str, prefix: &str, id: &str) -> bool {
@@ -456,15 +626,15 @@ fn block_matches(line: &str, prefix: &str, id: &str) -> bool {
 
 /// Removes the block for `id` from either pack. Sheets under media/flipbooks are
 /// deleted only when no remaining block references them; bundled placeholder
-/// media is never deleted. A finale pointing at a removed built-in is dropped.
+/// media is never deleted.
 pub fn remove_scare(repo: &Repo, id: &str) -> Result<RemoveReport, String> {
     if id.trim().is_empty() {
         return Err("asset id is empty".to_string());
     }
-    let mut texts: Vec<(PathBuf, Vec<String>, bool)> = Vec::new();
+    let mut texts: Vec<(PathBuf, Vec<String>)> = Vec::new();
     let mut blocks = 0;
     let mut textures = Vec::new();
-    for (index, pack) in repo.packs().iter().enumerate() {
+    for pack in repo.packs().iter() {
         if !pack.is_file() {
             continue;
         }
@@ -492,7 +662,7 @@ pub fn remove_scare(repo: &Repo, id: &str) -> Result<RemoveReport, String> {
             line_index += 1;
         }
         if found {
-            texts.push((pack.clone(), lines, index == 0));
+            texts.push((pack.clone(), lines));
         }
     }
     if blocks == 0 {
@@ -501,22 +671,10 @@ pub fn remove_scare(repo: &Repo, id: &str) -> Result<RemoveReport, String> {
         ));
     }
 
-    let mut finale_cleared = false;
-    for (_, lines, is_default) in texts.iter_mut() {
-        if *is_default {
-            let final_marker = format!("\"{id}\"");
-            let before = lines.len();
-            lines.retain(|line| {
-                !(line.trim().starts_with("DingScare:SetFinale(") && line.contains(&final_marker))
-            });
-            finale_cleared = lines.len() != before;
-        }
-    }
-
     // A sheet is shared if any pack still references it, including packs we did not edit.
     let mut remaining = String::new();
     for pack in repo.packs() {
-        if let Some((_, lines, _)) = texts.iter().find(|(path, _, _)| path == &pack) {
+        if let Some((_, lines)) = texts.iter().find(|(path, _)| path == &pack) {
             remaining.push_str(&lines.join("\n"));
         } else if let Ok(original) = fs::read_to_string(&pack) {
             remaining.push_str(&original);
@@ -549,7 +707,7 @@ pub fn remove_scare(repo: &Repo, id: &str) -> Result<RemoveReport, String> {
     }
 
     let mut packs = Vec::new();
-    for (pack, lines, _) in texts {
+    for (pack, lines) in texts {
         let mut updated = lines.join("\n");
         updated.push('\n');
         fs::write(&pack, updated).map_err(|e| format!("write {}: {e}", pack.display()))?;
@@ -560,7 +718,6 @@ pub fn remove_scare(repo: &Repo, id: &str) -> Result<RemoveReport, String> {
         deleted,
         kept,
         packs,
-        finale_cleared,
     })
 }
 
@@ -927,6 +1084,88 @@ mod tests {
     }
 
     #[test]
+    fn assigns_sound_without_rebuilding_the_scare() {
+        let dir = std::env::temp_dir().join(format!(
+            "dingscare-assign-sound-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("DingScare_UserMedia/media/images")).unwrap();
+        let pack = dir.join("DingScare_UserMedia/Assets.lua");
+        fs::write(
+            &pack,
+            "-- BEGIN DingScare image custom.face\nDingScare:Register({\n\tid = \"custom.face\",\n\ttype = \"image\",\n\ttexture = \"Interface\\\\AddOns\\\\DingScare_UserMedia\\\\media\\\\images\\\\face.png\",\n\tsound = \"Interface\\\\AddOns\\\\DingScare_UserMedia\\\\media\\\\sounds\\\\old.ogg\",\n\tduration = 1.500,\n})\n-- END DingScare image custom.face\n",
+        )
+        .unwrap();
+        let image = dir.join("DingScare_UserMedia/media/images/face.png");
+        fs::write(&image, b"image").unwrap();
+        let repo = Repo { root: dir.clone() };
+        let sound = sound_game_path("new.ogg");
+
+        let changed = set_scare_sound(&repo, "custom.face", &sound).unwrap();
+        assert_eq!(changed, pack);
+        let text = fs::read_to_string(&pack).unwrap();
+        assert!(text.contains(
+            "sound = \"Interface\\\\AddOns\\\\DingScare_UserMedia\\\\media\\\\sounds\\\\new.ogg\""
+        ));
+        assert!(!text.contains("old.ogg"));
+        assert!(text.contains("duration = 1.500"));
+        assert!(image.is_file());
+        assert_eq!(list_scares(&pack, "user")[0].sound, sound);
+        assert!(set_scare_sound(&repo, "missing", &sound).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn updates_and_clears_per_scare_settings() {
+        let dir =
+            std::env::temp_dir().join(format!("dingscare-edit-scare-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("DingScare_UserMedia")).unwrap();
+        let pack = dir.join("DingScare_UserMedia/Assets.lua");
+        fs::write(
+            &pack,
+            "-- BEGIN DingScare image custom.face\nDingScare:Register({\n\tid = \"custom.face\",\n\ttype = \"image\",\n\ttexture = \"Interface\\\\AddOns\\\\DingScare_UserMedia\\\\media\\\\images\\\\face.png\",\n\tsound = \"Interface\\\\AddOns\\\\DingScare_UserMedia\\\\media\\\\sounds\\\\old.ogg\",\n})\n-- END DingScare image custom.face\n",
+        )
+        .unwrap();
+        let repo = Repo { root: dir.clone() };
+        let sound = sound_game_path("new.ogg");
+        let edit = ScareEdit {
+            sound: sound.clone(),
+            duration: Some(Some(2.5)),
+            x: Some(Some(0.25)),
+            y: Some(Some(0.75)),
+            width: Some(Some(0.5)),
+            height: Some(Some(0.6)),
+        };
+        update_scare(&repo, "custom.face", &edit).unwrap();
+        let text = fs::read_to_string(&pack).unwrap();
+        assert!(text.contains("duration = 2.500"));
+        assert!(text.contains("x = 0.250"));
+        assert!(text.contains("y = 0.750"));
+        assert!(text.contains("width = 0.500"));
+        assert!(text.contains("height = 0.600"));
+        let scare = &list_scares(&pack, "user")[0];
+        assert_eq!(scare.duration, Some(2.5));
+        assert_eq!(scare.x, Some(0.25));
+
+        let clear = ScareEdit {
+            sound,
+            duration: Some(None),
+            x: Some(None),
+            y: Some(None),
+            width: Some(None),
+            height: Some(None),
+        };
+        update_scare(&repo, "custom.face", &clear).unwrap();
+        let text = fs::read_to_string(&pack).unwrap();
+        for field in ["duration =", "x =", "y =", "width =", "height ="] {
+            assert!(!text.contains(field), "{field} was not cleared");
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn imports_images_and_sounds_and_protects_referenced_sounds() {
         let dir = std::env::temp_dir().join(format!("dingscare-media-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -991,12 +1230,12 @@ mod tests {
             b"png",
         )
         .unwrap();
-        fs::write(&default, "-- BEGIN DingScare image placeholder.one\nDingScare:Register({\n\tid = \"placeholder.one\",\n\ttype = \"image\",\n\ttexture = \"Interface\\\\AddOns\\\\DingScare\\\\media\\\\placeholder\\\\one.png\",\n})\n-- END DingScare image placeholder.one\n-- BEGIN DingScare image placeholder.finale\nDingScare:Register({\n\tid = \"placeholder.finale\",\n\ttype = \"image\",\n\ttexture = \"Interface\\\\AddOns\\\\DingScare\\\\media\\\\placeholder\\\\finale.png\",\n})\n-- END DingScare image placeholder.finale\nDingScare:SetFinale(\"placeholder.finale\")\n").unwrap();
+        fs::write(&default, "-- BEGIN DingScare image placeholder.one\nDingScare:Register({\n\tid = \"placeholder.one\",\n\ttype = \"image\",\n\ttexture = \"Interface\\\\AddOns\\\\DingScare\\\\media\\\\placeholder\\\\one.png\",\n})\n-- END DingScare image placeholder.one\n").unwrap();
         fs::write(&custom, "-- BEGIN DingScare flipbook custom.one\nDingScare:Register({\n\tid = \"custom.one\",\n\ttype = \"flipbook\",\n\ttexture = \"Interface\\\\AddOns\\\\DingScare_UserMedia\\\\media\\\\flipbooks\\\\one.png\",\n})\n-- END DingScare flipbook custom.one\n").unwrap();
         let repo = Repo { root: dir.clone() };
 
         let all = list_all(&repo);
-        assert_eq!(all.len(), 3);
+        assert_eq!(all.len(), 2);
         assert!(
             all.iter()
                 .any(|scare| scare.id == "placeholder.one" && scare.source == "built-in")
@@ -1014,10 +1253,6 @@ mod tests {
                 .unwrap()
                 .contains("placeholder.one\"")
         );
-
-        let report = remove_scare(&repo, "placeholder.finale").unwrap();
-        assert!(report.finale_cleared);
-        assert!(!fs::read_to_string(&default).unwrap().contains("SetFinale"));
 
         let report = remove_scare(&repo, "custom.one").unwrap();
         assert_eq!(report.deleted.len(), 1);

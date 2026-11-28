@@ -55,8 +55,6 @@ PLAYER_LEVEL_UP: level, healthDelta, powerDelta, numNewTalents, numNewPvpTalentS
 
 | Function | Notes | Tag | Source |
 |---|---|---|---|
-| `GetMaxLevelForPlayerExpansion()` | Returns the game cap. Use it for the finale. | Fact (exists). Inference (returns 60) | `GenDocs/ExpansionDocumentation.lua` |
-| `GetMaxPlayerLevel()` | Reflects per-player caps. Do not use it for the finale. | Fact | Comment in `Interface/AddOns/Blizzard_SharedXML/GameRulesUtil.lua` |
 | `UnitLevel(unit)` | No `SecretReturns` flag. Safe fallback. | Fact | `GenDocs/UnitDocumentation.lua` |
 | `PlaySoundFile(path, "Master")` | Returns `willPlay, soundHandle`. OGG and MP3. No volume argument. The file must exist before login or `/reload`. | Wiki | [PlaySoundFile](https://warcraft.wiki.gg/wiki/API_PlaySoundFile) |
 | `StopSound(handle)` | Stops a playing sound. | Fact | Used in FrameXML, listed in GlobalAPI |

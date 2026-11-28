@@ -4,8 +4,7 @@
 The addon has no removal UI; DingScare Studio is the primary remover. This
 script is the CLI path for either pack. It deletes only textures under
 media/flipbooks/ or media/images/ that no remaining block uses; media outside
-those pack folders is always kept. Removing a finale also drops its SetFinale
-line.
+those pack folders is always kept.
 
 Usage:
     python tools/remove_scare.py custom.example
@@ -96,16 +95,7 @@ def main():
                 if match:
                     textures.append(match.group(1))
         kept_lines = [line for index, line in enumerate(lines) if index not in removed]
-        finale_cleared = False
-        if pack.name == "DefaultPack.lua":
-            final_marker = f'"{args.id}"'
-            before = len(kept_lines)
-            kept_lines = [
-                line for line in kept_lines
-                if not (line.strip().startswith("DingScare:SetFinale(") and final_marker in line)
-            ]
-            finale_cleared = len(kept_lines) != before
-        plans.append((pack, kept_lines, finale_cleared))
+        plans.append((pack, kept_lines))
 
     if blocks == 0:
         print(f"error: no block for {args.id} in " + ", ".join(str(pack) for pack in packs))
@@ -136,10 +126,8 @@ def main():
 
     print(f"Asset:  {args.id}")
     print(f"Blocks: {blocks}")
-    for pack, _, finale_cleared in plans:
+    for pack, _ in plans:
         print(f"Pack:   {pack}")
-        if finale_cleared:
-            print("Finale: cleared")
     for target in deletes:
         print(f"Delete: {target}")
     for texture, reason in kept:

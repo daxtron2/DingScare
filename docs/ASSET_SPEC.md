@@ -20,8 +20,6 @@ DingScare:Register({
 	width = 0.4,                -- fraction of the screen width
 	height = 0.4,               -- fraction of the screen height
 
-	finaleOnly = false,         -- optional. If true, the scare never enters the random pool.
-
 	-- Required when type is "flipbook":
 	rows = 4,
 	columns = 8,
@@ -50,15 +48,11 @@ There are no tiers. Scares are not tied to levels. The options panel stores per-
 
 `Register` also rejects a duplicate `id`. That check lives in Core because it needs the registry.
 
-### Finale
-
-`DingScare:SetFinale(id)` names the scare that plays when `level == GetMaxLevelForPlayerExpansion()`. The scare must already be registered. A finale scare usually sets `finaleOnly = true` so it never plays at a normal level.
-
 ## Defaults
 
 `DingScare/DefaultPack.lua` is intentionally empty. `DingScare_UserMedia/Assets.lua` holds the user pack using the `-- BEGIN/-- END` block format, so Studio lists and removes its scares. Other users can ship a separate pack addon with its own Assets.lua and media. Custom removal deletes the sheet under `DingScare_UserMedia/media/flipbooks/` or the image under `DingScare_UserMedia/media/images/` when unused. `Config.DEFAULT_LAYOUT` is the geometry used when a scare sets none: centered, 40 percent of each screen axis. `Config.MIN_SIZE` is the smallest editable width or height, 5 percent of the screen. `Config.MAX_SIZE` is the largest, 200 percent, so a portrait frame can fill the width and crop at the top and bottom. Removal is external: `python tools/remove_scare.py <id> --yes` (or DingScare Studio) strips the pack block and deletes only its sheet or image under `DingScare_UserMedia/media/`, then deploy and `/reload`. The addon has no remove or restore UI. Deleting the media file alone leaves the registration in place and the client draws a green placeholder.
 
-The options panel clamps every value into those bounds before it saves.
+The options panel clamps every value into those bounds before it saves. Studio's Library opens an edit dialog for a scare's managed sound, duration, and default geometry without rebuilding its image or flipbook.
 
 ## Media rules
 

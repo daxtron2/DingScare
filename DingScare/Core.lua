@@ -11,7 +11,6 @@ local Core = {}
 ns.Core = Core
 
 local registry = {}
-local finaleID = nil
 local history = {}
 local pendingTimer = nil
 local savedVariablesReady = false
@@ -119,22 +118,6 @@ function Core.Register(def)
 		ns.Options.Refresh()
 	end
 	return true
-end
-
-function Core.SetFinale(id)
-	if type(id) ~= "string" or not registry[id] then
-		chatError(string.format("finale '%s' is not registered", tostring(id)))
-		return false
-	end
-	finaleID = id
-	return true
-end
-
-function Core.GetFinale()
-	if not finaleID then
-		return nil
-	end
-	return registry[finaleID]
 end
 
 -- Per-scare extras. All fall back to neutral values before SavedVariables load.
@@ -258,10 +241,6 @@ DingScare = DingScare or {}
 -- The leading parameter takes the colon-call self and is unused.
 function DingScare.Register(_, def)
 	return Core.Register(def)
-end
-
-function DingScare.SetFinale(_, id)
-	return Core.SetFinale(id)
 end
 
 function DingScare.GetAssets(_)
@@ -418,17 +397,6 @@ function Core.TestRandom()
 	return asset
 end
 
-function Core.PlayFinale()
-	local finale = Core.GetFinale()
-	if not finale then
-		return false
-	end
-	stopPending()
-	Player.Stop()
-	play(finale)
-	return true
-end
-
 -- Level-up trigger.
 
 local function isSecretValue(value)
@@ -449,18 +417,6 @@ local function resolveLevel(payloadLevel)
 	return nil
 end
 
-local function maxPlayerLevel()
-	local getCap = GetMaxLevelForPlayerExpansion
-	if type(getCap) ~= "function" then
-		return nil
-	end
-	local ok, cap = pcall(getCap)
-	if not ok or type(cap) ~= "number" or isSecretValue(cap) then
-		return nil
-	end
-	return cap
-end
-
 local function runLevelUp(level)
 	local settings = Core.GetSettings()
 	if not settings or not settings.enabled then
@@ -469,13 +425,6 @@ local function runLevelUp(level)
 	local resolvedLevel = resolveLevel(level)
 	if not resolvedLevel then
 		return
-	end
-	if Logic.IsFinale(resolvedLevel, maxPlayerLevel()) then
-		local finale = Core.GetFinale()
-		if finale then
-			schedule(finale)
-			return
-		end
 	end
 	local asset = pickRandom(settings)
 	if asset then

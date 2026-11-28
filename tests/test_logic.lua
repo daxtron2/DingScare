@@ -34,14 +34,10 @@ end)
 T.describe("BuildPool", function()
 	local assets = {
 		asset("b"), asset("a"), asset("c"),
-		asset("fin", { finaleOnly = true }),
 		asset("off"),
 	}
-	T.it("returns every non-finale asset, sorted by id", function()
+	T.it("returns every enabled asset, sorted by id", function()
 		T.eq(ids(L.BuildPool(assets, {})), "a,b,c,off")
-	end)
-	T.it("excludes finaleOnly assets", function()
-		for _, a in ipairs(L.BuildPool(assets, {})) do T.falsy(a.finaleOnly) end
 	end)
 	T.it("excludes disabled assets", function()
 		T.eq(ids(L.BuildPool(assets, { off = true })), "a,b,c")
@@ -145,13 +141,6 @@ T.describe("RandomDelay", function()
 	T.it("clamps negative values to 0", function()
 		T.eq(L.RandomDelay(-1, -0.5, T.seq({ 0 })), 0)
 	end)
-end)
-
-T.describe("IsFinale", function()
-	T.it("is true at the cap", function() T.truthy(L.IsFinale(60, 60)) end)
-	T.it("is false below the cap", function() T.falsy(L.IsFinale(59, 60)) end)
-	T.it("is false when the cap is unknown", function() T.falsy(L.IsFinale(60, nil)) end)
-	T.it("is false when the cap is 0", function() T.falsy(L.IsFinale(0, 0)) end)
 end)
 
 T.describe("ValidateAsset", function()

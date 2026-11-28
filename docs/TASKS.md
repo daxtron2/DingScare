@@ -40,7 +40,6 @@ Status values: `todo`, `in progress`, `awaiting in-game check`, `done`.
 - **Files:** `Core.lua`
 - **Do:**
   - `DingScare:Register(def)` validates with `Logic.ValidateAsset`. It rejects duplicate IDs. On failure it prints one chat line with the asset ID and reason and returns `false`. On success it stores the asset and returns `true`.
-  - `DingScare:SetFinale(id)` accepts only a registered ID.
   - `DingScare:GetAssets()` returns a copy of the registry for the options panel.
   - Calls before `ADDON_LOADED` must work. Companion addons load after DingScare because of `## Dependencies`, so the registry exists by then.
 - **Accept:** Registering a valid asset, an invalid asset, and a duplicate gives `true`, `false` with a message, and `false` with a message.
@@ -52,8 +51,7 @@ Status values: `todo`, `in progress`, `awaiting in-game check`, `done`.
 - **Do:**
   - Register `PLAYER_LEVEL_UP`. Read `level` from the first payload argument. If it is not a plain number, fall back to `UnitLevel("player")`. Guard with `issecretvalue` if present.
   - Skip if the master switch is off.
-  - Finale: if `level == GetMaxLevelForPlayerExpansion()` and a finale is set, play it.
-  - Otherwise build the pool from enabled, non-finale scares with `Logic.BuildPool` and pick with `Logic.Pick`, using the in-memory history and `repeatDepth`.
+  - Build the pool from enabled scares with `Logic.BuildPool` and pick with `Logic.Pick`, using the in-memory history and `repeatDepth`.
   - Schedule playback with `C_Timer.NewTimer`. The delay is `Logic.RandomDelay(min, max, rng)` using the settings.
   - Overlap: cancel any pending timer and call `ns.Player.Stop()` before scheduling.
 - **Accept:** `/dingscare sim <level>` runs the same path as the event. Two calls 0.1 s apart produce one scare, the second.
@@ -73,14 +71,14 @@ Status values: `todo`, `in progress`, `awaiting in-game check`, `done`.
 
 - **Status:** done
 - **Files:** `Options.lua`
-- **Do:** `/dingscare` prints help. `/dingscare test` plays a random enabled scare with no delay. `/dingscare finale` plays the finale. `/dingscare sim <level>` runs the full level-up path. `/dingscare options` opens the panel.
+- **Do:** `/dingscare` prints help. `/dingscare test` plays a random enabled scare with no delay. `/dingscare sim <level>` runs the full level-up path. `/dingscare options` opens the panel.
 - **Accept:** Each command works. Bad input prints help.
 
 ### T-08 Placeholder pack
 
 - **Status:** done
 - **Files:** `DefaultPack.lua`
-- **Do:** Generate six simple placeholder images, sounds, and one 4x4 numbered flipbook sheet in `DingScare/media/placeholder/`. Register them. Register the placeholder finale and call `SetFinale`.
+- **Do:** Generate six simple placeholder images, sounds, and one 4x4 numbered flipbook sheet in `DingScare/media/placeholder/`. Register them.
 - **Accept:** `/dingscare test` plays a registered placeholder, and Preview in the panel plays each one on demand.
 - **Note:** The placeholder pack was removed after MVP. `DefaultPack.lua` is intentionally empty and scares come from `DingScare_UserMedia`.
 
@@ -124,14 +122,8 @@ Status values: `todo`, `in progress`, `awaiting in-game check`, `done`.
 
 - **Status:** todo
 - **Files:** `Core.lua`, `README.md`
-- **Do:** Add `DingScare.API_VERSION = 1`. Document `Register`, `SetFinale`, and `GetAssets` in the README.
+- **Do:** Add `DingScare.API_VERSION = 1`. Document `Register` and `GetAssets` in the README.
 - **Accept:** A second addon can check `DingScare.API_VERSION` before registering.
-
-### T-15 Finale end to end
-
-- **Status:** todo
-- **Do:** Confirm `finaleOnly` scares never enter the random pool. Confirm the finale fires only at the cap.
-- **Accept:** `/dingscare sim 60` plays the finale. `/dingscare sim 59` never does. Repeated `/dingscare test` never picks a `finaleOnly` scare.
 
 ## Milestone 4: v1.0
 

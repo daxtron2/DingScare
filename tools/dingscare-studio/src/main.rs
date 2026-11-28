@@ -9,7 +9,10 @@ fn run_cli(args: &[String]) -> Result<(), String> {
     match args[1].as_str() {
         "--list" => {
             for scare in core::list_all(&repo) {
-                println!("{}\t{}\t{}", scare.id, scare.kind, scare.source);
+                println!(
+                    "{}\t{}\t{}\t{}",
+                    scare.id, scare.kind, scare.source, scare.sound
+                );
             }
             Ok(())
         }
@@ -76,6 +79,14 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             }
             let deleted = core::delete_sound(&repo, &args[2])?;
             println!("Deleted:  {}", deleted.display());
+            Ok(())
+        }
+        "--assign-sound" => {
+            if args.len() < 4 {
+                return Err("usage: dingscare-studio --assign-sound <id> <sound>".to_string());
+            }
+            let pack = core::set_scare_sound(&repo, &args[2], &args[3])?;
+            println!("Pack:  {}", pack.display());
             Ok(())
         }
         "--remove" => {
