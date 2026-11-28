@@ -5,6 +5,8 @@ param(
     [string]$Size = "",
     [string]$Tab = "",
     [string]$Dialog = "",
+    [int]$Tabs = 0,
+    [switch]$Space,
     [switch]$Desktop,
     [switch]$NoBuild
 )
@@ -71,6 +73,12 @@ if ($Tab) {
 }
 if ($Dialog) {
     $arguments += @("--screenshot-dialog", $Dialog)
+}
+if ($Tabs -gt 0) {
+    $arguments += @("--screenshot-tabs", "$Tabs")
+}
+if ($Space) {
+    $arguments += "--screenshot-space"
 }
 if (-not $Desktop) {
     $env:QT_QPA_PLATFORM = "offscreen"

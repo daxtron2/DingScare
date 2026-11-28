@@ -128,6 +128,9 @@ ApplicationWindow {
         return parts[parts.length - 1] || path
     }
 
+    // The backend stores the discovery error in repoRoot, so a non-path value means the packs could not be read.
+    readonly property bool repoError: studio.repoRoot.length > 0 && !/^[A-Za-z]:[\\/]/.test(studio.repoRoot)
+
     // Classifies the status line by content, not by its prefix.
     readonly property string statusKind: {
         var text = studio.status ? studio.status.toLowerCase() : ""
@@ -461,10 +464,10 @@ ApplicationWindow {
                     Layout.alignment: Qt.AlignRight
                 }
                 Text {
-                    text: studio.repoRoot
-                    color: app.cTextDim
+                    text: app.repoError ? "not found" : studio.repoRoot
+                    color: app.repoError ? app.cDanger : app.cTextDim
                     font.pixelSize: 12
-                    font.family: "Consolas"
+                    font.family: app.repoError ? Qt.application.font.family : "Consolas"
                     elide: Text.ElideMiddle
                     Layout.maximumWidth: 520
                     horizontalAlignment: Text.AlignRight
@@ -530,7 +533,7 @@ ApplicationWindow {
                         id: navLabel
                         anchors.centerIn: parent
                         text: navItem.modelData
-                        color: app.tab === navItem.index || navHover.hovered ? app.cText : app.cMuted
+                        color: app.tab === navItem.index || navItem.activeFocus || navHover.hovered ? app.cText : app.cMuted
                         opacity: app.studio.busy ? 0.5 : 1.0
                         font.pixelSize: 13
                         font.weight: app.tab === navItem.index ? Font.DemiBold : Font.Normal
@@ -539,13 +542,14 @@ ApplicationWindow {
                         anchors.bottom: parent.bottom
                         width: parent.width
                         height: 2
-                        color: app.tab === navItem.index
-                            ? app.cAccent
-                            : (navItem.activeFocus ? app.cText : navHover.hovered ? app.cLineStrong : "transparent")
+                        color: navItem.activeFocus
+                            ? app.cText
+                            : (app.tab === navItem.index
+                                ? app.cAccent
+                                : (navHover.hovered ? app.cLineStrong : "transparent"))
                     }
                     MouseArea {
                         anchors.fill: parent
-                        enabled: !app.studio.busy
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             navItem.forceActiveFocus()
@@ -820,18 +824,32 @@ ApplicationWindow {
                         }
 
                         Column {
+                            width: Math.min(soundList.width - 40, 560)
                             anchors.centerIn: parent
                             spacing: 6
                             visible: soundList.count === 0
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: studio.busy ? "Reading managed sounds…" : "No managed sounds yet."
-                                color: studio.busy ? app.cMuted : app.cTextDim
+                                text: app.repoError
+                                    ? "Cannot read the managed sounds."
+                                    : (studio.busy ? "Reading managed sounds…" : "No managed sounds yet.")
+                                color: app.repoError ? app.cDanger : (studio.busy ? app.cMuted : app.cTextDim)
                                 font.pixelSize: 13
                             }
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                visible: !studio.busy
+                                visible: app.repoError
+                                width: parent.width
+                                text: studio.repoRoot
+                                color: app.cMuted
+                                font.family: "Consolas"
+                                font.pixelSize: 12
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                visible: !studio.busy && !app.repoError
                                 text: "Import an OGG or MP3 to register one."
                                 color: app.cMuted
                                 font.pixelSize: 12
@@ -1175,18 +1193,32 @@ ApplicationWindow {
                         }
 
                         Column {
+                            width: Math.min(scareList.width - 40, 560)
                             anchors.centerIn: parent
                             spacing: 6
                             visible: scareList.count === 0
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: studio.busy ? "Reading packs…" : "No scares registered yet."
-                                color: studio.busy ? app.cMuted : app.cTextDim
+                                text: app.repoError
+                                    ? "Cannot read the addon packs."
+                                    : (studio.busy ? "Reading packs…" : "No scares registered yet.")
+                                color: app.repoError ? app.cDanger : (studio.busy ? app.cMuted : app.cTextDim)
                                 font.pixelSize: 13
                             }
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                visible: !studio.busy
+                                visible: app.repoError
+                                width: parent.width
+                                text: studio.repoRoot
+                                color: app.cMuted
+                                font.family: "Consolas"
+                                font.pixelSize: 12
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                visible: !studio.busy && !app.repoError
                                 text: "Create one on the Image or Flipbook tab."
                                 color: app.cMuted
                                 font.pixelSize: 12

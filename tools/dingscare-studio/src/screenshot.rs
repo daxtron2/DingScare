@@ -3,7 +3,14 @@ use std::path::{Path, PathBuf};
 
 unsafe extern "C" {
     fn ds_set_env(name: *const std::os::raw::c_char, value: *const std::os::raw::c_char);
-    fn ds_screenshot_start(path: *const std::os::raw::c_char, delay_ms: i32, width: i32, height: i32);
+    fn ds_screenshot_start(
+        path: *const std::os::raw::c_char,
+        delay_ms: i32,
+        width: i32,
+        height: i32,
+        tabs: i32,
+        space: i32,
+    );
     fn ds_screenshot_status() -> i32;
     fn ds_screenshot_width() -> i32;
     fn ds_screenshot_height() -> i32;
@@ -19,6 +26,8 @@ pub struct Options {
     pub size: Option<(u32, u32)>,
     pub tab: Option<i32>,
     pub dialog: Option<i32>,
+    pub tabs: i32,
+    pub space: bool,
 }
 
 /// Parses `--screenshot` and its modifiers. Returns `None` when the flag is absent.
@@ -32,6 +41,8 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
     let mut size: Option<(u32, u32)> = None;
     let mut tab: Option<i32> = None;
     let mut dialog: Option<i32> = None;
+    let mut tabs: i32 = 0;
+    let mut space = false;
 
     let mut index = 1;
     while index < args.len() {
@@ -87,6 +98,19 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
                     .ok_or("--screenshot-dialog needs a name")?;
                 dialog = Some(parse_dialog(value)?);
             }
+            "--screenshot-tabs" => {
+                index += 1;
+                let value = args
+                    .get(index)
+                    .ok_or("--screenshot-tabs needs a number")?;
+                tabs = value
+                    .parse::<i32>()
+                    .map_err(|error| format!("--screenshot-tabs: {error}"))?;
+                if tabs < 0 {
+                    return Err("--screenshot-tabs must not be negative".to_string());
+                }
+            }
+            "--screenshot-space" => space = true,
             other => return Err(format!("unsupported argument {other}")),
         }
         index += 1;
@@ -102,6 +126,8 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
         size,
         tab,
         dialog,
+        tabs,
+        space,
     }))
 }
 
@@ -185,12 +211,21 @@ pub fn start(options: &Options) {
     let path = options.path.to_string_lossy();
     let c_path = CString::new(path.as_bytes()).unwrap_or_default();
     let (width, height) = options.size.unwrap_or((0, 0));
+    // Injected keys start 400 ms after the first frame, 70 ms apart, so the grab waits for the last one.
+    let delay = if options.tabs > 0 || options.space {
+        let needed = 400 + options.tabs.max(0) as u64 * 70 + 400;
+        options.delay_ms.max(needed)
+    } else {
+        options.delay_ms
+    };
     unsafe {
         ds_screenshot_start(
             c_path.as_ptr(),
-            options.delay_ms.min(i32::MAX as u64) as i32,
+            delay.min(i32::MAX as u64) as i32,
             width.min(i32::MAX as u32) as i32,
             height.min(i32::MAX as u32) as i32,
+            options.tabs,
+            options.space as i32,
         );
     }
 }

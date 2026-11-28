@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QImage>
+#include <QKeyEvent>
 #include <QQuickWindow>
 #include <QSize>
 #include <QString>
@@ -38,6 +39,8 @@ int g_width = 0;
 int g_height = 0;
 double g_dpr = 1.0;
 bool g_scheduled = false;
+int g_tabs = 0;
+bool g_space = false;
 
 QQuickWindow *quickWindow()
 {
@@ -84,6 +87,35 @@ void grab()
     QCoreApplication::exit(0);
 }
 
+void sendKey(int key)
+{
+    QQuickWindow *window = quickWindow();
+    if (!window)
+        return;
+    QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier, QString());
+    QKeyEvent release(QEvent::KeyRelease, key, Qt::NoModifier, QString());
+    QCoreApplication::sendEvent(window, &press);
+    QCoreApplication::sendEvent(window, &release);
+}
+
+int g_keysSent = 0;
+bool g_spaceSent = false;
+
+// Keys are paced: a burst of Tabs can be coalesced before the scene is ready.
+void sendNextKey()
+{
+    if (g_keysSent < g_tabs) {
+        sendKey(Qt::Key_Tab);
+        ++g_keysSent;
+        QTimer::singleShot(70, sendNextKey);
+        return;
+    }
+    if (g_space && !g_spaceSent) {
+        g_spaceSent = true;
+        sendKey(Qt::Key_Space);
+    }
+}
+
 void attach()
 {
     QQuickWindow *window = quickWindow();
@@ -95,18 +127,22 @@ void attach()
         if (g_scheduled)
             return;
         g_scheduled = true;
+        if (g_tabs > 0 || g_space)
+            QTimer::singleShot(400, sendNextKey);
         QTimer::singleShot(g_delayMs, grab);
     }, Qt::QueuedConnection);
 }
 
 } // namespace
 
-extern "C" void ds_screenshot_start(const char *path, int delay_ms, int width, int height)
+extern "C" void ds_screenshot_start(const char *path, int delay_ms, int width, int height, int tabs, int space)
 {
     g_path = QString::fromUtf8(path);
     g_delayMs = delay_ms;
     g_requestedWidth = width;
     g_requestedHeight = height;
+    g_tabs = tabs;
+    g_space = space != 0;
     QTimer::singleShot(0, attach);
     // Never hang: grab anyway if no frame swap arrives.
     QTimer::singleShot(15000, []() { grab(); });
