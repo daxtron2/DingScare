@@ -165,7 +165,7 @@ ApplicationWindow {
             radius: 6
             color: control.primary
                 ? (control.down ? app.cAccentDown : control.hovered ? app.cAccentHover : app.cAccent)
-                : (control.down ? app.cPressed : control.hovered ? app.cRaised : app.cField)
+                : (control.down ? app.cField : control.hovered ? app.cPressed : app.cRaised)
             border.width: control.activeFocus ? 2 : 1
             border.color: control.activeFocus
                 ? (control.primary ? app.cText : app.cAccent)
@@ -572,7 +572,7 @@ ApplicationWindow {
             Rectangle {
                 id: imageCard
                 anchors.fill: parent
-                anchors.margins: 18
+                anchors.margins: 16
                 radius: 10
                 color: app.cSurface
                 border.width: 1
@@ -591,7 +591,7 @@ ApplicationWindow {
                         Text {
                             text: "Add an image scare"
                             color: app.cText
-                            font.pixelSize: 17
+                            font.pixelSize: 16
                             font.bold: true
                         }
                         Text {
@@ -602,7 +602,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                         }
 
-                        Text { text: "Image file"; color: app.cMuted; font.pixelSize: 11 }
+                        Text { text: "Image file"; color: app.cMuted; font.pixelSize: 12 }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8
@@ -625,7 +625,7 @@ ApplicationWindow {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 4
-                                Text { text: "Asset id"; color: app.cMuted; font.pixelSize: 11 }
+                                Text { text: "Asset id"; color: app.cMuted; font.pixelSize: 12 }
                                 StudioField {
                                     id: imageIdField
                                     Layout.fillWidth: true
@@ -637,17 +637,18 @@ ApplicationWindow {
                             }
                             ColumnLayout {
                                 spacing: 4
-                                Text { text: "Duration (s)"; color: app.cMuted; font.pixelSize: 11 }
+                                Text { text: "Duration (s)"; color: app.cMuted; font.pixelSize: 12 }
                                 StudioField {
                                     id: imageDurationField
                                     Layout.preferredWidth: 100
+                                    numeric: true
                                     text: "1.0"
                                     tip: "How long the image stays on screen, from 0.1 to 10 seconds."
                                 }
                             }
                         }
 
-                        Text { text: "Sound"; color: app.cMuted; font.pixelSize: 11 }
+                        Text { text: "Sound"; color: app.cMuted; font.pixelSize: 12 }
                         SoundCombo {
                             id: imageSoundBox
                             Layout.fillWidth: true
@@ -656,8 +657,8 @@ ApplicationWindow {
                         Text {
                             visible: app.soundOptions.length === 0
                             text: "Import an OGG or MP3 on the Audio tab first."
-                            color: "#ffb4a8"
-                            font.pixelSize: 11
+                            color: app.cWarn
+                            font.pixelSize: 12
                         }
 
                         RowLayout {
@@ -689,10 +690,12 @@ ApplicationWindow {
                     }
 
                     Rectangle {
-                        Layout.preferredWidth: 260
-                        Layout.preferredHeight: 260
+                        Layout.preferredWidth: 300
+                        Layout.minimumWidth: 240
+                        Layout.fillHeight: true
+                        Layout.maximumHeight: 320
                         Layout.alignment: Qt.AlignVCenter
-                        radius: 8
+                        radius: 10
                         color: app.cSurface2
                         border.width: 1
                         border.color: app.cLine
@@ -710,7 +713,7 @@ ApplicationWindow {
                         Text {
                             anchors.centerIn: parent
                             visible: imagePreview.status !== Image.Ready
-                            text: "Image preview"
+                            text: "Awaiting media"
                             color: app.cMuted
                             font.pixelSize: 12
                         }
@@ -731,7 +734,7 @@ ApplicationWindow {
             id: audioPage
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 18
+                anchors.margins: 16
                 spacing: 12
 
                 RowLayout {
@@ -740,7 +743,7 @@ ApplicationWindow {
                     Text {
                         text: "Managed sounds"
                         color: app.cText
-                        font.pixelSize: 18
+                        font.pixelSize: 16
                         font.bold: true
                     }
                     Text {
@@ -779,9 +782,9 @@ ApplicationWindow {
                             required property string modelData
                             readonly property var parts: modelData.split("\t")
                             width: soundList.width
-                            height: 46
+                            height: 48
                             radius: 6
-                            color: soundHover.hovered ? "#1e252d" : "transparent"
+                            color: soundHover.hovered ? app.cRaised : "transparent"
 
                             HoverHandler { id: soundHover }
 
@@ -792,7 +795,7 @@ ApplicationWindow {
                                 spacing: 10
                                 Text {
                                     text: soundRow.parts[0]
-                                    color: "#dfe3e8"
+                                    color: app.cTextDim
                                     font.family: "Consolas"
                                     font.pixelSize: 12
                                     elide: Text.ElideRight
@@ -801,7 +804,7 @@ ApplicationWindow {
                                 Text {
                                     text: soundRow.parts[1] || ""
                                     color: app.cMuted
-                                    font.pixelSize: 10
+                                    font.pixelSize: 12
                                     elide: Text.ElideMiddle
                                     Layout.maximumWidth: 300
                                 }
@@ -814,12 +817,23 @@ ApplicationWindow {
                             }
                         }
 
-                        Text {
+                        Column {
                             anchors.centerIn: parent
+                            spacing: 6
                             visible: soundList.count === 0
-                            text: "No managed sounds yet. Import an OGG or MP3."
-                            color: app.cMuted
-                            font.pixelSize: 12
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: studio.busy ? "Reading managed sounds…" : "No managed sounds yet."
+                                color: studio.busy ? app.cMuted : app.cTextDim
+                                font.pixelSize: 13
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                visible: !studio.busy
+                                text: "Import an OGG or MP3 to register one."
+                                color: app.cMuted
+                                font.pixelSize: 12
+                            }
                         }
                     }
 
@@ -834,7 +848,7 @@ ApplicationWindow {
                 Text {
                     text: "Sounds are copied into DingScare_UserMedia/media/sounds. Image and Flipbook scares select from this list."
                     color: app.cMuted
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     wrapMode: Text.Wrap
                     Layout.fillWidth: true
                 }
@@ -848,7 +862,7 @@ ApplicationWindow {
             Rectangle {
                 id: flipbookCard
                 anchors.fill: parent
-                anchors.margins: 18
+                anchors.margins: 16
                 radius: 10
                 color: app.cSurface
                 border.width: 1
@@ -867,7 +881,7 @@ ApplicationWindow {
                         Text {
                             text: "Add a flipbook"
                             color: app.cText
-                            font.pixelSize: 17
+                            font.pixelSize: 16
                             font.bold: true
                         }
                         Text {
@@ -878,7 +892,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                         }
 
-                        Text { text: "Source GIF or video"; color: app.cMuted; font.pixelSize: 11 }
+                        Text { text: "Source GIF or video"; color: app.cMuted; font.pixelSize: 12 }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8
@@ -901,7 +915,7 @@ ApplicationWindow {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 4
-                                Text { text: "Asset id"; color: app.cMuted; font.pixelSize: 11 }
+                                Text { text: "Asset id"; color: app.cMuted; font.pixelSize: 12 }
                                 StudioField {
                                     id: flipbookIdField
                                     Layout.fillWidth: true
@@ -913,7 +927,7 @@ ApplicationWindow {
                             }
                             ColumnLayout {
                                 spacing: 4
-                                Text { text: "Frame size"; color: app.cMuted; font.pixelSize: 11 }
+                                Text { text: "Frame size"; color: app.cMuted; font.pixelSize: 12 }
                                 StudioCombo {
                                     id: flipbookSizeBox
                                     model: ["128", "256", "512"]
@@ -923,7 +937,7 @@ ApplicationWindow {
                             }
                         }
 
-                        Text { text: "Sound"; color: app.cMuted; font.pixelSize: 11 }
+                        Text { text: "Sound"; color: app.cMuted; font.pixelSize: 12 }
                         SoundCombo {
                             id: flipbookSoundBox
                             Layout.fillWidth: true
@@ -932,8 +946,8 @@ ApplicationWindow {
                         Text {
                             visible: app.soundOptions.length === 0
                             text: "Import an OGG or MP3 on the Audio tab first."
-                            color: "#ffb4a8"
-                            font.pixelSize: 11
+                            color: app.cWarn
+                            font.pixelSize: 12
                         }
 
                         RowLayout {
@@ -965,10 +979,12 @@ ApplicationWindow {
                     }
 
                     Rectangle {
-                        Layout.preferredWidth: 260
-                        Layout.preferredHeight: 260
+                        Layout.preferredWidth: 300
+                        Layout.minimumWidth: 240
+                        Layout.fillHeight: true
+                        Layout.maximumHeight: 320
                         Layout.alignment: Qt.AlignVCenter
-                        radius: 8
+                        radius: 10
                         color: app.cSurface2
                         border.width: 1
                         border.color: app.cLine
@@ -986,7 +1002,7 @@ ApplicationWindow {
                         Text {
                             anchors.centerIn: parent
                             visible: flipbookPreview.status !== Image.Ready
-                            text: "Sheet preview"
+                            text: "Awaiting sheet"
                             color: app.cMuted
                             font.pixelSize: 12
                         }
@@ -1007,7 +1023,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 18
+                anchors.margins: 16
                 spacing: 12
 
                 RowLayout {
@@ -1016,7 +1032,7 @@ ApplicationWindow {
                     Text {
                         text: "Scares"
                         color: app.cText
-                        font.pixelSize: 18
+                        font.pixelSize: 16
                         font.bold: true
                     }
                     Text {
@@ -1064,11 +1080,21 @@ ApplicationWindow {
                             required property string modelData
                             readonly property var parts: modelData.split("\t")
                             width: scareList.width
-                            height: 46
+                            height: 48
                             radius: 6
-                            color: rowHover.hovered ? "#1e252d" : "transparent"
+                            color: rowHover.hovered ? app.cRaised : "transparent"
 
                             HoverHandler { id: rowHover }
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                width: 2
+                                radius: 1
+                                color: app.cAccent
+                                opacity: rowHover.hovered ? 1 : 0
+                            }
 
                             RowLayout {
                                 anchors.fill: parent
@@ -1077,31 +1103,47 @@ ApplicationWindow {
                                 spacing: 10
                                 Text {
                                     text: scareRow.parts[0]
-                                    color: "#dfe3e8"
+                                    color: app.cTextDim
                                     font.family: "Consolas"
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
                                 Text {
                                     text: app.soundLabel(scareRow.parts[3])
                                     color: app.cMuted
-                                    font.pixelSize: 11
+                                    font.pixelSize: 12
                                     elide: Text.ElideRight
                                     Layout.preferredWidth: 150
                                 }
                                 Rectangle {
-                                    width: 132
-                                    height: 22
+                                    Layout.preferredWidth: 96
+                                    Layout.preferredHeight: 22
                                     radius: 4
-                                    color: "#1d242b"
+                                    color: app.cRaised
                                     border.width: 1
-                                    border.color: "#2f3842"
+                                    border.color: app.cLineStrong
                                     Text {
                                         anchors.centerIn: parent
-                                        text: (scareRow.parts[1] || "asset") + " · " + (scareRow.parts[2] || "")
-                                        color: app.cMuted
-                                        font.pixelSize: 10
+                                        text: (scareRow.parts[1] || "asset").toUpperCase()
+                                        color: app.cTextDim
+                                        font.pixelSize: 12
+                                        font.letterSpacing: 1
+                                    }
+                                }
+                                Rectangle {
+                                    Layout.preferredWidth: 82
+                                    Layout.preferredHeight: 22
+                                    radius: 4
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: scareRow.parts[2] === "built-in" ? app.cAccent : app.cLineStrong
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: scareRow.parts[2] === "built-in" ? "BUILT-IN" : "USER"
+                                        color: scareRow.parts[2] === "built-in" ? app.cAccent : app.cMuted
+                                        font.pixelSize: 12
+                                        font.letterSpacing: 1
                                     }
                                 }
                                 StudioButton {
@@ -1130,12 +1172,23 @@ ApplicationWindow {
                             }
                         }
 
-                        Text {
+                        Column {
                             anchors.centerIn: parent
+                            spacing: 6
                             visible: scareList.count === 0
-                            text: "No custom scares yet. Create one on the Image or Flipbook tab."
-                            color: app.cMuted
-                            font.pixelSize: 12
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: studio.busy ? "Reading packs…" : "No scares registered yet."
+                                color: studio.busy ? app.cMuted : app.cTextDim
+                                font.pixelSize: 13
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                visible: !studio.busy
+                                text: "Create one on the Image or Flipbook tab."
+                                color: app.cMuted
+                                font.pixelSize: 12
+                            }
                         }
                     }
                 }
@@ -1146,13 +1199,13 @@ ApplicationWindow {
         Item {
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 18
+                anchors.margins: 16
                 spacing: 14
 
                 Text {
                     text: "Maintenance"
                     color: app.cText
-                    font.pixelSize: 18
+                    font.pixelSize: 16
                     font.bold: true
                 }
 
@@ -1166,13 +1219,13 @@ ApplicationWindow {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: 18
+                        anchors.margins: 16
                         spacing: 10
 
                         Text {
                             text: "Deploy and verify"
                             color: app.cText
-                            font.pixelSize: 14
+                            font.pixelSize: 13
                             font.bold: true
                         }
                         Text {
@@ -1212,7 +1265,7 @@ ApplicationWindow {
                 Text {
                     text: "Built with Rust and Qt Bridge. Deploy and /reload are still required for the game to see changes."
                     color: app.cMuted
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     wrapMode: Text.Wrap
                     Layout.fillWidth: true
                 }
@@ -1224,13 +1277,13 @@ ApplicationWindow {
         Item {
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 18
+                anchors.margins: 16
                 spacing: 14
 
                 Text {
                     text: "Release packaging"
                     color: app.cText
-                    font.pixelSize: 18
+                    font.pixelSize: 16
                     font.bold: true
                 }
 
@@ -1244,13 +1297,13 @@ ApplicationWindow {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: 18
+                        anchors.margins: 16
                         spacing: 10
 
                         Text {
                             text: "CurseForge-ready zips"
                             color: app.cText
-                            font.pixelSize: 14
+                            font.pixelSize: 13
                             font.bold: true
                         }
                         Text {
@@ -1265,7 +1318,7 @@ ApplicationWindow {
                             Text {
                                 text: "Version"
                                 color: app.cMuted
-                                font.pixelSize: 11
+                                font.pixelSize: 12
                             }
                             StudioField {
                                 id: releaseVersionField
@@ -1299,7 +1352,7 @@ ApplicationWindow {
                         Text {
                             text: "CurseForge still needs the project uploaded under the Forever game version. The zips are the build artifact; upload is manual."
                             color: app.cMuted
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             wrapMode: Text.Wrap
                             Layout.fillWidth: true
                         }
@@ -1427,7 +1480,6 @@ ApplicationWindow {
         width: 560
         modal: true
         title: "Edit scare"
-        standardButtons: Dialog.Cancel | Dialog.Ok
         anchors.centerIn: Overlay.overlay
         onOpened: editSoundBox.currentIndex = app.soundIndex(editDialog.soundPath)
         background: Rectangle {
@@ -1435,6 +1487,25 @@ ApplicationWindow {
             radius: 10
             border.width: 1
             border.color: app.cLine
+        }
+        header: Rectangle {
+            color: app.cSurface
+            implicitHeight: 44
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                text: editDialog.title
+                color: app.cText
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: app.cLine
+            }
         }
         contentItem: ColumnLayout {
             width: 520
@@ -1451,7 +1522,7 @@ ApplicationWindow {
             Text {
                 text: "Sound"
                 color: app.cMuted
-                font.pixelSize: 11
+                font.pixelSize: 12
             }
             SoundCombo {
                 id: editSoundBox
@@ -1464,7 +1535,7 @@ ApplicationWindow {
             Text {
                 text: "Duration (seconds; blank uses the default)"
                 color: app.cMuted
-                font.pixelSize: 11
+                font.pixelSize: 12
             }
             StudioField {
                 id: editDurationField
@@ -1475,38 +1546,42 @@ ApplicationWindow {
             Text {
                 text: "Default geometry (screen fractions; blank uses the addon defaults)"
                 color: app.cMuted
-                font.pixelSize: 11
+                font.pixelSize: 12
             }
             GridLayout {
                 Layout.fillWidth: true
                 columns: 4
                 columnSpacing: 10
                 rowSpacing: 6
-                Text { text: "X"; color: app.cMuted; font.pixelSize: 10 }
-                Text { text: "Y"; color: app.cMuted; font.pixelSize: 10 }
-                Text { text: "Width"; color: app.cMuted; font.pixelSize: 10 }
-                Text { text: "Height"; color: app.cMuted; font.pixelSize: 10 }
+                Text { text: "X"; color: app.cMuted; font.pixelSize: 12 }
+                Text { text: "Y"; color: app.cMuted; font.pixelSize: 12 }
+                Text { text: "Width"; color: app.cMuted; font.pixelSize: 12 }
+                Text { text: "Height"; color: app.cMuted; font.pixelSize: 12 }
                 StudioField {
                     id: editXField
                     Layout.fillWidth: true
+                    numeric: true
                     placeholderText: "0.5"
                     tip: "Center X, 0 left to 1 right."
                 }
                 StudioField {
                     id: editYField
                     Layout.fillWidth: true
+                    numeric: true
                     placeholderText: "0.5"
                     tip: "Center Y, 0 top to 1 bottom."
                 }
                 StudioField {
                     id: editWidthField
                     Layout.fillWidth: true
+                    numeric: true
                     placeholderText: "0.4"
                     tip: "Width as a screen fraction, above 0."
                 }
                 StudioField {
                     id: editHeightField
                     Layout.fillWidth: true
+                    numeric: true
                     placeholderText: "0.4"
                     tip: "Height as a screen fraction, above 0."
                 }
@@ -1514,9 +1589,30 @@ ApplicationWindow {
             Text {
                 text: "These are pack defaults. The in-game editor still owns per-character overrides."
                 color: app.cMuted
-                font.pixelSize: 10
+                font.pixelSize: 12
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
+            }
+        }
+        footer: Item {
+            implicitHeight: 52
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+                anchors.topMargin: 8
+                anchors.bottomMargin: 8
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                StudioButton {
+                    text: "Cancel"
+                    onClicked: editDialog.reject()
+                }
+                StudioButton {
+                    text: "Save"
+                    primary: true
+                    onClicked: editDialog.accept()
+                }
             }
         }
         onAccepted: studio.save_scare(
@@ -1536,7 +1632,6 @@ ApplicationWindow {
         width: 460
         modal: true
         title: "Remove scare"
-        standardButtons: Dialog.Cancel | Dialog.Ok
         anchors.centerIn: Overlay.overlay
         background: Rectangle {
             color: app.cSurface
@@ -1544,12 +1639,52 @@ ApplicationWindow {
             border.width: 1
             border.color: app.cLine
         }
+        header: Rectangle {
+            color: app.cSurface
+            implicitHeight: 44
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                text: removeDialog.title
+                color: app.cText
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: app.cLine
+            }
+        }
         contentItem: Text {
             text: "Remove " + removeDialog.target + "?\nIts block is deleted from the pack. Custom flipbook sheets and images are deleted when unused; other media stays. Deploy afterwards."
             color: app.cText
             font.pixelSize: 12
             wrapMode: Text.Wrap
             padding: 16
+        }
+        footer: Item {
+            implicitHeight: 52
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+                anchors.topMargin: 8
+                anchors.bottomMargin: 8
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                StudioButton {
+                    text: "Cancel"
+                    onClicked: removeDialog.reject()
+                }
+                StudioButton {
+                    text: "Remove"
+                    danger: true
+                    onClicked: removeDialog.accept()
+                }
+            }
         }
         onAccepted: studio.remove(removeDialog.target)
     }
