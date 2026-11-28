@@ -1,6 +1,6 @@
 # Asset Specification
 
-This file defines what a scare is, how to register one, and the rules for media files. The author supplies all real media. The repo ships generated placeholders only.
+This file defines what a scare is, how to register one, and the rules for media files. The author supplies all real media. The repository ships no media and no built-in scares.
 
 ## Scare definition
 
@@ -56,7 +56,7 @@ There are no tiers. Scares are not tied to levels. The options panel stores per-
 
 ## Defaults
 
-`DingScare/DefaultPack.lua` holds the built-ins and `DingScare_UserMedia/Assets.lua` holds the user pack; both use the same `-- BEGIN/-- END` block format, so Studio lists and removes both kinds. Other users can ship a separate pack addon with its own Assets.lua and media. Built-in removal edits DefaultPack.lua and keeps the bundled `media/placeholder/` files; custom removal also deletes the sheet under `DingScare_UserMedia/media/flipbooks/` when unused. `Config.DEFAULT_LAYOUT` is the geometry used when a scare sets none: centered, 40 percent of each screen axis. `Config.MIN_SIZE` is the smallest editable width or height, 5 percent of the screen. `Config.MAX_SIZE` is the largest, 200 percent, so a portrait frame can fill the width and crop at the top and bottom. Removal is external: `python tools/remove_scare.py <id> --yes` (or DingScare Studio) strips the pack block and deletes only its sheet under `DingScare_UserMedia/media/flipbooks/`, then deploy and `/reload`. The addon has no remove or restore UI. Deleting the media file alone leaves the registration in place and the client draws a green placeholder.
+`DingScare/DefaultPack.lua` is intentionally empty. `DingScare_UserMedia/Assets.lua` holds the user pack using the `-- BEGIN/-- END` block format, so Studio lists and removes its scares. Other users can ship a separate pack addon with its own Assets.lua and media. Custom removal deletes the sheet under `DingScare_UserMedia/media/flipbooks/` or the image under `DingScare_UserMedia/media/images/` when unused. `Config.DEFAULT_LAYOUT` is the geometry used when a scare sets none: centered, 40 percent of each screen axis. `Config.MIN_SIZE` is the smallest editable width or height, 5 percent of the screen. `Config.MAX_SIZE` is the largest, 200 percent, so a portrait frame can fill the width and crop at the top and bottom. Removal is external: `python tools/remove_scare.py <id> --yes` (or DingScare Studio) strips the pack block and deletes only its sheet or image under `DingScare_UserMedia/media/`, then deploy and `/reload`. The addon has no remove or restore UI. Deleting the media file alone leaves the registration in place and the client draws a green placeholder.
 
 The options panel clamps every value into those bounds before it saves.
 

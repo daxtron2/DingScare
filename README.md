@@ -6,6 +6,7 @@ This repository tracks the addon source, offline tests, design docs, and Studio 
 
 - Agents start with `AGENTS.md`.
 - The design is `docs/DESIGN.md`.
+- The Studio has Image, Audio, and Flipbook tabs for authoring `DingScare_UserMedia` packs.
 - Work items are in `docs/TASKS.md`.
 - Offline tests: `lua tests/run.lua`.
 - Lint: `luacheck .`.

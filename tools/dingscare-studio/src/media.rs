@@ -30,7 +30,11 @@ fn is_gif(path: &Path) -> bool {
         .is_some_and(|value| value.eq_ignore_ascii_case("gif"))
 }
 
-pub fn choose_grid(count: usize, frame_width: u32, frame_height: u32) -> Result<(u32, u32), String> {
+pub fn choose_grid(
+    count: usize,
+    frame_width: u32,
+    frame_height: u32,
+) -> Result<(u32, u32), String> {
     let mut candidates = Vec::new();
     for columns in POWERS {
         if columns.saturating_mul(frame_width) > MAX_SHEET {
@@ -104,7 +108,12 @@ fn load_gif(path: &Path, size: u32) -> Result<(Vec<RgbaImage>, f64), String> {
         if denominator > 0 {
             total_ms += f64::from(numerator) / f64::from(denominator);
         }
-        resized.push(image::imageops::resize(frame.buffer(), size, size, FilterType::Lanczos3));
+        resized.push(image::imageops::resize(
+            frame.buffer(),
+            size,
+            size,
+            FilterType::Lanczos3,
+        ));
     }
     if total_ms <= 0.0 {
         total_ms = resized.len() as f64 * 100.0;
@@ -128,7 +137,10 @@ fn probe_duration(path: &Path) -> Option<f64> {
     if !output.status.success() {
         return None;
     }
-    String::from_utf8_lossy(&output.stdout).trim().parse::<f64>().ok()
+    String::from_utf8_lossy(&output.stdout)
+        .trim()
+        .parse::<f64>()
+        .ok()
 }
 
 fn load_video(path: &Path, size: u32) -> Result<(Vec<RgbaImage>, f64), String> {
@@ -152,7 +164,12 @@ fn load_video(path: &Path, size: u32) -> Result<(Vec<RgbaImage>, f64), String> {
     let output = Command::new("ffmpeg")
         .args(["-v", "error", "-y", "-i"])
         .arg(path)
-        .args(["-vf", &format!("fps={fps:.6}"), "-frames:v", &limit.to_string()])
+        .args([
+            "-vf",
+            &format!("fps={fps:.6}"),
+            "-frames:v",
+            &limit.to_string(),
+        ])
         .arg(&pattern)
         .output()
         .map_err(|e| format!("start ffmpeg: {e}"))?;
@@ -171,7 +188,12 @@ fn load_video(path: &Path, size: u32) -> Result<(Vec<RgbaImage>, f64), String> {
     for name in &names {
         let frame = image::open(name).map_err(|e| format!("read frame {}: {e}", name.display()))?;
         let frame = frame.to_rgba8();
-        frames.push(image::imageops::resize(&frame, size, size, FilterType::Lanczos3));
+        frames.push(image::imageops::resize(
+            &frame,
+            size,
+            size,
+            FilterType::Lanczos3,
+        ));
     }
     let _ = fs::remove_dir_all(&temp);
     if frames.is_empty() {

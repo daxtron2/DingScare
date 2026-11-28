@@ -24,6 +24,7 @@ ApplicationWindow {
     property int tab: 0
     property bool developerMode: false
     readonly property var studio: Backend
+    readonly property var soundOptions: studio.sounds.length ? studio.sounds.split("\n") : []
     readonly property color cBg: "#0e1114"
     readonly property color cSurface: "#171c22"
     readonly property color cSurface2: "#12171c"
@@ -49,10 +50,22 @@ ApplicationWindow {
         return base.length ? base : "clip"
     }
 
-    function useMedia(url) {
+    function useImageMedia(url) {
         var path = localPath(url)
-        mediaField.text = path
-        if (idField.autoValue) idField.text = "custom." + slugify(path)
+        imageField.text = path
+        if (imageIdField.autoValue) imageIdField.text = "custom." + slugify(path)
+    }
+
+    function useFlipbookMedia(url) {
+        var path = localPath(url)
+        flipbookMediaField.text = path
+        if (flipbookIdField.autoValue) flipbookIdField.text = "custom." + slugify(path)
+    }
+
+    function soundPath(box) {
+        if (box.currentIndex < 0) return ""
+        var parts = box.displayText.split("\t")
+        return parts.length > 1 ? parts[1] : ""
     }
 
     component StudioButton: Button {
@@ -207,6 +220,75 @@ ApplicationWindow {
         }
     }
 
+    component SoundCombo: ComboBox {
+        id: control
+        property string tip: ""
+        implicitHeight: 34
+        implicitWidth: 220
+        enabled: count > 0
+        hoverEnabled: true
+        font.pixelSize: 13
+        model: app.soundOptions
+        onCountChanged: if (currentIndex < 0 && count > 0) currentIndex = 0
+        Component.onCompleted: if (currentIndex < 0 && count > 0) currentIndex = 0
+        contentItem: Text {
+            leftPadding: 10
+            rightPadding: 24
+            text: control.count > 0 && control.currentIndex >= 0
+                ? control.displayText.split("\t")[0]
+                : "No managed sounds"
+            color: control.enabled ? "#e8e4dc" : "#66707a"
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        background: Rectangle {
+            radius: 6
+            color: "#10151a"
+            border.width: 1
+            border.color: control.activeFocus ? "#e0524a" : "#2a323b"
+        }
+        ToolTip.visible: control.tip.length > 0 && control.hovered
+        ToolTip.text: control.tip
+        ToolTip.delay: 600
+        indicator: Text {
+            x: control.width - width - 10
+            y: (control.height - height) / 2
+            text: "▾"
+            color: "#8b939c"
+        }
+        delegate: ItemDelegate {
+            id: soundDelegate
+            required property string modelData
+            width: control.width
+            contentItem: Text {
+                text: modelData.split("\t")[0]
+                color: "#e8e4dc"
+                font.pixelSize: 13
+                leftPadding: 10
+                verticalAlignment: Text.AlignVCenter
+            }
+            background: Rectangle { color: soundDelegate.hovered ? "#232b34" : "#10151a" }
+        }
+        popup: Popup {
+            y: control.height + 2
+            width: control.width
+            implicitHeight: contentItem.implicitHeight + 8
+            padding: 4
+            contentItem: ListView {
+                clip: true
+                implicitHeight: contentHeight
+                model: control.popup.visible ? control.delegateModel : null
+                currentIndex: control.highlightedIndex
+            }
+            background: Rectangle {
+                radius: 6
+                color: "#10151a"
+                border.width: 1
+                border.color: "#2a323b"
+            }
+        }
+    }
+
     Rectangle {
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -265,7 +347,7 @@ ApplicationWindow {
                 tip: "Show the Release tab for building CurseForge-style zips."
                 onToggled: {
                     app.developerMode = checked
-                    if (!checked && app.tab > 2) app.tab = 0
+                    if (!checked && app.tab > 4) app.tab = 0
                 }
             }
 
@@ -292,7 +374,9 @@ ApplicationWindow {
             spacing: 4
 
             Repeater {
-                model: app.developerMode ? ["Build flipbook", "Library", "Maintenance", "Release"] : ["Build flipbook", "Library", "Maintenance"]
+                model: app.developerMode
+                    ? ["Image", "Audio", "Flipbook", "Library", "Maintenance", "Release"]
+                    : ["Image", "Audio", "Flipbook", "Library", "Maintenance"]
                 delegate: Item {
                     id: navItem
                     required property int index
@@ -334,18 +418,288 @@ ApplicationWindow {
         }
         currentIndex: app.tab
 
-        // ---------------------------------------------------------------- Build
+        // ----------------------------------------------------------------- Image
         Item {
-            id: buildPage
-            property alias mediaField: mediaField
-            property alias idField: idField
-            property alias soundField: soundField
-            property alias autoDeploy: autoDeploy
-            property alias sizeBox: sizeBox
-            property alias preview: preview
+            id: imagePage
 
             Rectangle {
-                id: buildCard
+                id: imageCard
+                anchors.fill: parent
+                anchors.margins: 18
+                radius: 10
+                color: app.cSurface
+                border.width: 1
+                border.color: app.cLine
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 18
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 12
+
+                        Text {
+                            text: "Add an image scare"
+                            color: app.cText
+                            font.pixelSize: 17
+                            font.bold: true
+                        }
+                        Text {
+                            text: "The image is copied under DingScare_UserMedia/media/images and registered as an image scare."
+                            color: app.cMuted
+                            font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                            Layout.fillWidth: true
+                        }
+
+                        Text { text: "Image file"; color: app.cMuted; font.pixelSize: 11 }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            StudioField {
+                                id: imageField
+                                Layout.fillWidth: true
+                                placeholderText: "Drop a PNG or JPEG here or browse"
+                                tip: "PNG or JPEG copied into the UserMedia image pack."
+                            }
+                            StudioButton {
+                                text: "Browse"
+                                tip: "Choose a PNG or JPEG."
+                                onClicked: imageDialog.open()
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 14
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                Text { text: "Asset id"; color: app.cMuted; font.pixelSize: 11 }
+                                StudioField {
+                                    id: imageIdField
+                                    Layout.fillWidth: true
+                                    autoValue: true
+                                    placeholderText: "custom.my-image"
+                                    tip: "Unique id written to DingScare_UserMedia/Assets.lua."
+                                    onTextEdited: autoValue = false
+                                }
+                            }
+                            ColumnLayout {
+                                spacing: 4
+                                Text { text: "Duration (s)"; color: app.cMuted; font.pixelSize: 11 }
+                                StudioField {
+                                    id: imageDurationField
+                                    Layout.preferredWidth: 100
+                                    text: "1.0"
+                                    tip: "How long the image stays on screen, from 0.1 to 10 seconds."
+                                }
+                            }
+                        }
+
+                        Text { text: "Sound"; color: app.cMuted; font.pixelSize: 11 }
+                        SoundCombo {
+                            id: imageSoundBox
+                            Layout.fillWidth: true
+                            tip: "A reusable sound imported on the Audio tab."
+                        }
+                        Text {
+                            visible: app.soundOptions.length === 0
+                            text: "Import an OGG or MP3 on the Audio tab first."
+                            color: "#ffb4a8"
+                            font.pixelSize: 11
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+                            StudioCheck {
+                                id: imageAutoDeploy
+                                text: "Deploy after creating"
+                                checked: true
+                                tip: "Run tools/deploy.ps1 after the image and pack are written."
+                            }
+                            Item { Layout.fillWidth: true }
+                            StudioButton {
+                                text: studio.busy ? "Working…" : "Create image scare"
+                                primary: true
+                                implicitWidth: 180
+                                tip: "Copy the image, register the scare, and optionally deploy."
+                                onClicked: studio.create_image(
+                                    imageField.text,
+                                    imageIdField.text,
+                                    parseFloat(imageDurationField.text),
+                                    app.soundPath(imageSoundBox),
+                                    imageAutoDeploy.checked
+                                )
+                            }
+                        }
+
+                        Item { Layout.fillHeight: true }
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 260
+                        Layout.preferredHeight: 260
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: 8
+                        color: app.cSurface2
+                        border.width: 1
+                        border.color: app.cLine
+
+                        Image {
+                            id: imagePreview
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            source: imageField.text.length
+                                ? "file:///" + imageField.text.replace(/\\/g, "/")
+                                : ""
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            visible: imagePreview.status !== Image.Ready
+                            text: "Image preview"
+                            color: app.cMuted
+                            font.pixelSize: 12
+                        }
+                    }
+                }
+            }
+
+            DropArea {
+                anchors.fill: imageCard
+                onDropped: (drop) => {
+                    if (drop.urls.length > 0) app.useImageMedia(drop.urls[0])
+                }
+            }
+        }
+
+        // ----------------------------------------------------------------- Audio
+        Item {
+            id: audioPage
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 12
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Text {
+                        text: "Managed sounds"
+                        color: app.cText
+                        font.pixelSize: 18
+                        font.bold: true
+                    }
+                    Text {
+                        text: app.soundOptions.length ? app.soundOptions.length + " available" : "none imported"
+                        color: app.cMuted
+                        font.pixelSize: 12
+                    }
+                    Item { Layout.fillWidth: true }
+                    StudioButton {
+                        text: "Import audio"
+                        primary: true
+                        tip: "Copy an OGG or MP3 into DingScare_UserMedia/media/sounds."
+                        onClicked: audioDialog.open()
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: 10
+                    color: app.cSurface
+                    border.width: 1
+                    border.color: app.cLine
+                    clip: true
+
+                    ListView {
+                        id: soundList
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        model: app.soundOptions
+                        spacing: 2
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                        delegate: Rectangle {
+                            id: soundRow
+                            required property string modelData
+                            readonly property var parts: modelData.split("\t")
+                            width: soundList.width
+                            height: 46
+                            radius: 6
+                            color: soundHover.hovered ? "#1e252d" : "transparent"
+
+                            HoverHandler { id: soundHover }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 8
+                                spacing: 10
+                                Text {
+                                    text: soundRow.parts[0]
+                                    color: "#dfe3e8"
+                                    font.family: "Consolas"
+                                    font.pixelSize: 12
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                                Text {
+                                    text: soundRow.parts[1] || ""
+                                    color: app.cMuted
+                                    font.pixelSize: 10
+                                    elide: Text.ElideMiddle
+                                    Layout.maximumWidth: 300
+                                }
+                                StudioButton {
+                                    text: "Remove"
+                                    danger: true
+                                    tip: "Delete this sound. Sounds still used by a scare are refused."
+                                    onClicked: studio.delete_sound(soundRow.parts[0])
+                                }
+                            }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: soundList.count === 0
+                            text: "No managed sounds yet. Import an OGG or MP3."
+                            color: app.cMuted
+                            font.pixelSize: 12
+                        }
+                    }
+
+                    DropArea {
+                        anchors.fill: parent
+                        onDropped: (drop) => {
+                            if (drop.urls.length > 0) studio.import_sound(app.localPath(drop.urls[0]))
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Sounds are copied into DingScare_UserMedia/media/sounds. Image and Flipbook scares select from this list."
+                    color: app.cMuted
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
+                }
+            }
+        }
+
+        // -------------------------------------------------------------- Flipbook
+        Item {
+            id: flipbookPage
+
+            Rectangle {
+                id: flipbookCard
                 anchors.fill: parent
                 anchors.margins: 18
                 radius: 10
@@ -382,7 +736,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 8
                             StudioField {
-                                id: mediaField
+                                id: flipbookMediaField
                                 Layout.fillWidth: true
                                 placeholderText: "Drop a file here or browse"
                                 tip: "Animated GIF or video. Frames are tiled into a 2048px sheet."
@@ -402,7 +756,7 @@ ApplicationWindow {
                                 spacing: 4
                                 Text { text: "Asset id"; color: app.cMuted; font.pixelSize: 11 }
                                 StudioField {
-                                    id: idField
+                                    id: flipbookIdField
                                     Layout.fillWidth: true
                                     autoValue: true
                                     placeholderText: "custom.my-scare"
@@ -414,7 +768,7 @@ ApplicationWindow {
                                 spacing: 4
                                 Text { text: "Frame size"; color: app.cMuted; font.pixelSize: 11 }
                                 StudioCombo {
-                                    id: sizeBox
+                                    id: flipbookSizeBox
                                     model: ["128", "256", "512"]
                                     currentIndex: 1
                                     tip: "Square frame size. 256 fits 64 frames in a 2048px sheet."
@@ -422,28 +776,24 @@ ApplicationWindow {
                             }
                         }
 
-                        Text { text: "Sound path"; color: app.cMuted; font.pixelSize: 11 }
-                        RowLayout {
+                        Text { text: "Sound"; color: app.cMuted; font.pixelSize: 11 }
+                        SoundCombo {
+                            id: flipbookSoundBox
                             Layout.fillWidth: true
-                            spacing: 8
-                            StudioField {
-                                id: soundField
-                                Layout.fillWidth: true
-                                text: "Interface\\AddOns\\DingScare\\media\\placeholder\\scare1.ogg"
-                                tip: "In-game sound path or FileDataID played with this scare."
-                            }
-                            StudioButton {
-                                text: "Browse"
-                                tip: "Choose an ogg or mp3 from disk; the in-game path still needs to point at it."
-                                onClicked: soundDialog.open()
-                            }
+                            tip: "A reusable sound imported on the Audio tab."
+                        }
+                        Text {
+                            visible: app.soundOptions.length === 0
+                            text: "Import an OGG or MP3 on the Audio tab first."
+                            color: "#ffb4a8"
+                            font.pixelSize: 11
                         }
 
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 12
                             StudioCheck {
-                                id: autoDeploy
+                                id: flipbookAutoDeploy
                                 text: "Deploy after building"
                                 checked: true
                                 tip: "Run tools/deploy.ps1 into the live Forever AddOns folder after the sheet and pack are written."
@@ -455,11 +805,11 @@ ApplicationWindow {
                                 implicitWidth: 160
                                 tip: "Build the sheet, rewrite the UserMedia pack, and optionally deploy."
                                 onClicked: studio.build(
-                                    mediaField.text,
-                                    idField.text,
-                                    parseInt(sizeBox.currentText),
-                                    soundField.text,
-                                    autoDeploy.checked
+                                    flipbookMediaField.text,
+                                    flipbookIdField.text,
+                                    parseInt(flipbookSizeBox.currentText),
+                                    app.soundPath(flipbookSoundBox),
+                                    flipbookAutoDeploy.checked
                                 )
                             }
                         }
@@ -477,7 +827,7 @@ ApplicationWindow {
                         border.color: app.cLine
 
                         Image {
-                            id: preview
+                            id: flipbookPreview
                             anchors.fill: parent
                             anchors.margins: 10
                             fillMode: Image.PreserveAspectFit
@@ -488,7 +838,7 @@ ApplicationWindow {
                         }
                         Text {
                             anchors.centerIn: parent
-                            visible: preview.status !== Image.Ready
+                            visible: flipbookPreview.status !== Image.Ready
                             text: "Sheet preview"
                             color: app.cMuted
                             font.pixelSize: 12
@@ -498,9 +848,9 @@ ApplicationWindow {
             }
 
             DropArea {
-                anchors.fill: buildCard
+                anchors.fill: flipbookCard
                 onDropped: (drop) => {
-                    if (drop.urls.length > 0) app.useMedia(drop.urls[0])
+                    if (drop.urls.length > 0) app.useFlipbookMedia(drop.urls[0])
                 }
             }
         }
@@ -603,7 +953,7 @@ ApplicationWindow {
                                 StudioButton {
                                     text: "Remove"
                                     danger: true
-                                    tip: "Delete this pack block. Custom sheets are deleted when unused; built-in placeholder media stays."
+                                    tip: "Delete this pack block. Custom sheets and images are deleted when unused; other media stays."
                                     onClicked: {
                                         removeDialog.target = scareRow.parts[0]
                                         removeDialog.open()
@@ -615,7 +965,7 @@ ApplicationWindow {
                         Text {
                             anchors.centerIn: parent
                             visible: scareList.count === 0
-                            text: "No custom scares yet. Build one on the first tab."
+                            text: "No custom scares yet. Create one on the Image or Flipbook tab."
                             color: app.cMuted
                             font.pixelSize: 12
                         }
@@ -874,14 +1224,21 @@ ApplicationWindow {
         id: mediaDialog
         title: "Choose a GIF or video"
         nameFilters: ["GIF (*.gif)", "Videos (*.mp4 *.webm *.mov *.avi *.mkv)", "All files (*)"]
-        onAccepted: app.useMedia(selectedFile)
+        onAccepted: app.useFlipbookMedia(selectedFile)
     }
 
     FileDialog {
-        id: soundDialog
-        title: "Choose a sound"
+        id: imageDialog
+        title: "Choose an image"
+        nameFilters: ["Images (*.png *.jpg *.jpeg)", "All files (*)"]
+        onAccepted: app.useImageMedia(selectedFile)
+    }
+
+    FileDialog {
+        id: audioDialog
+        title: "Import a sound"
         nameFilters: ["Audio (*.ogg *.mp3)", "All files (*)"]
-        onAccepted: soundField.text = app.localPath(selectedFile)
+        onAccepted: studio.import_sound(app.localPath(selectedFile))
     }
 
     Dialog {
@@ -899,7 +1256,7 @@ ApplicationWindow {
             border.color: app.cLine
         }
         contentItem: Text {
-            text: "Remove " + removeDialog.target + "?\nIts block is deleted from the pack. Custom flipbook sheets are deleted too; bundled placeholder media stays. Deploy afterwards."
+            text: "Remove " + removeDialog.target + "?\nIts block is deleted from the pack. Custom flipbook sheets and images are deleted when unused; other media stays. Deploy afterwards."
             color: app.cText
             font.pixelSize: 12
             wrapMode: Text.Wrap

@@ -4,6 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const FLIPBOOK_DIR: &str = "DingScare_UserMedia/media/flipbooks";
+pub const IMAGE_DIR: &str = "DingScare_UserMedia/media/images";
+pub const SOUND_DIR: &str = "DingScare_UserMedia/media/sounds";
 pub const USER_MEDIA_PACK: &str = "DingScare_UserMedia/Assets.lua";
 pub const USER_MEDIA_TOC: &str = "DingScare_UserMedia/DingScare_UserMedia.toc";
 pub const DEFAULT_PACK: &str = "DingScare/DefaultPack.lua";
@@ -33,7 +35,9 @@ impl Repo {
         for seed in seeds {
             for ancestor in seed.ancestors().take(8) {
                 if ancestor.join(TOC).is_file() {
-                    return Ok(Repo { root: ancestor.to_path_buf() });
+                    return Ok(Repo {
+                        root: ancestor.to_path_buf(),
+                    });
                 }
             }
         }
@@ -62,6 +66,14 @@ impl Repo {
 
     pub fn flipbook_dir(&self) -> PathBuf {
         self.root.join(FLIPBOOK_DIR)
+    }
+
+    pub fn image_dir(&self) -> PathBuf {
+        self.root.join(IMAGE_DIR)
+    }
+
+    pub fn sound_dir(&self) -> PathBuf {
+        self.root.join(SOUND_DIR)
     }
 
     pub fn deploy_script(&self) -> PathBuf {
@@ -161,6 +173,202 @@ pub fn lua_block(fields: &FlipbookFields) -> String {
     text
 }
 
+pub struct ImageFields {
+    pub id: String,
+    pub texture: String,
+    pub sound: String,
+    pub duration: f64,
+}
+
+pub fn image_lua_block(fields: &ImageFields) -> String {
+    let mut text = String::new();
+    text.push_str(&format!("-- BEGIN DingScare image {}\n", fields.id));
+    text.push_str("DingScare:Register({\n");
+    text.push_str(&format!("\tid = {},\n", lua_string(&fields.id)));
+    text.push_str("\ttype = \"image\",\n");
+    text.push_str(&format!("\ttexture = {},\n", lua_string(&fields.texture)));
+    text.push_str(&format!("\tsound = {},\n", lua_string(&fields.sound)));
+    text.push_str(&format!("\tduration = {:.3},\n", fields.duration));
+    text.push_str("})\n");
+    text.push_str(&format!("-- END DingScare image {}\n", fields.id));
+    text
+}
+
+fn extension(path: &Path) -> Option<String> {
+    path.extension()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_ascii_lowercase())
+}
+
+pub fn supported_image(path: &Path) -> bool {
+    matches!(extension(path).as_deref(), Some("png" | "jpg" | "jpeg"))
+}
+
+pub fn supported_audio(path: &Path) -> bool {
+    matches!(extension(path).as_deref(), Some("ogg" | "mp3"))
+}
+
+pub fn image_game_path(name: &str) -> String {
+    format!("Interface\\AddOns\\DingScare_UserMedia\\media\\images\\{name}")
+}
+
+pub fn sound_game_path(name: &str) -> String {
+    format!("Interface\\AddOns\\DingScare_UserMedia\\media\\sounds\\{name}")
+}
+
+fn unique_media_path(dir: &Path, input: &Path, ext: &str) -> PathBuf {
+    let stem = slugify(input);
+    let mut candidate = dir.join(format!("{stem}.{ext}"));
+    let mut suffix = 2;
+    while candidate.exists() {
+        candidate = dir.join(format!("{stem}-{suffix}.{ext}"));
+        suffix += 1;
+    }
+    candidate
+}
+
+fn copy_media(input: &Path, dir: &Path, ext: &str, kind: &str) -> Result<PathBuf, String> {
+    if !input.is_file() {
+        return Err(format!("No {kind} file at {}", input.display()));
+    }
+    fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    let target = unique_media_path(dir, input, ext);
+    fs::copy(input, &target)
+        .map_err(|e| format!("copy {} to {}: {e}", input.display(), target.display()))?;
+    Ok(target)
+}
+
+pub fn import_image(repo: &Repo, input: &Path) -> Result<PathBuf, String> {
+    let Some(ext) = extension(input) else {
+        return Err("Image needs a .png, .jpg, or .jpeg extension.".to_string());
+    };
+    if !supported_image(input) {
+        return Err("Image must be a PNG or JPEG.".to_string());
+    }
+    copy_media(input, &repo.image_dir(), &ext, "image")
+}
+
+pub fn import_sound(repo: &Repo, input: &Path) -> Result<PathBuf, String> {
+    let Some(ext) = extension(input) else {
+        return Err("Sound needs an .ogg or .mp3 extension.".to_string());
+    };
+    if !supported_audio(input) {
+        return Err("Sound must be an OGG or MP3.".to_string());
+    }
+    copy_media(input, &repo.sound_dir(), &ext, "sound")
+}
+
+pub fn list_sounds(repo: &Repo) -> Vec<String> {
+    let dir = repo.sound_dir();
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.path().is_file() && supported_audio(&entry.path()))
+        .filter_map(|entry| entry.file_name().to_str().map(str::to_string))
+        .collect();
+    names.sort();
+    names
+}
+
+fn normalized_path(value: &str) -> String {
+    value.replace("\\\\", "\\").replace('\\', "/")
+}
+
+pub fn sound_is_referenced(repo: &Repo, name: &str) -> bool {
+    let wanted = normalized_path(&sound_game_path(name));
+    for pack in repo.packs() {
+        let Ok(text) = fs::read_to_string(&pack) else {
+            continue;
+        };
+        for line in text.lines() {
+            if let Some(value) = quoted_value(line.trim(), "sound") {
+                if normalized_path(&value) == wanted {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+pub fn delete_sound(repo: &Repo, name: &str) -> Result<PathBuf, String> {
+    let name = Path::new(name)
+        .file_name()
+        .and_then(|value| value.to_str())
+        .ok_or_else(|| "Sound name is empty.".to_string())?;
+    let target = repo.sound_dir().join(name);
+    if !target.is_file() {
+        return Err(format!("Sound not found: {name}"));
+    }
+    if sound_is_referenced(repo, name) {
+        return Err(format!(
+            "{name} is used by a scare. Change or remove that scare first."
+        ));
+    }
+    fs::remove_file(&target).map_err(|e| format!("delete {}: {e}", target.display()))?;
+    Ok(target)
+}
+
+#[derive(Debug)]
+pub struct ImageReport {
+    pub image: PathBuf,
+    pub toc_changed: bool,
+}
+
+pub fn id_exists(repo: &Repo, id: &str) -> bool {
+    repo.packs()
+        .iter()
+        .any(|pack| list_scares(pack, "").iter().any(|scare| scare.id == id))
+}
+
+fn validate_text(field: &str, value: &str) -> Result<(), String> {
+    if value.trim().is_empty() {
+        return Err(format!("{field} is empty."));
+    }
+    if value.contains('\n') || value.contains('\r') {
+        return Err(format!("{field} must stay on one line."));
+    }
+    Ok(())
+}
+
+pub fn create_image(
+    repo: &Repo,
+    input: &Path,
+    asset_id: &str,
+    duration: f64,
+    sound: &str,
+) -> Result<ImageReport, String> {
+    validate_text("Asset id", asset_id)?;
+    validate_text("Sound path", sound)?;
+    if !duration.is_finite() || !(0.1..=10.0).contains(&duration) {
+        return Err("Duration must be between 0.1 and 10 seconds.".to_string());
+    }
+    if id_exists(repo, asset_id.trim()) {
+        return Err(format!(
+            "Asset id {} already exists. Pick another id.",
+            asset_id.trim()
+        ));
+    }
+    let image = import_image(repo, input)?;
+    let name = image
+        .file_name()
+        .and_then(|value| value.to_str())
+        .ok_or_else(|| "Imported image has no file name.".to_string())?;
+    let fields = ImageFields {
+        id: asset_id.trim().to_string(),
+        texture: image_game_path(name),
+        sound: sound.trim().to_string(),
+        duration: (duration * 1000.0).round() / 1000.0,
+    };
+    let pack = repo.user_media_pack();
+    ensure_header(&pack)?;
+    write_lua(&pack, &fields.id, &image_lua_block(&fields))?;
+    let toc_changed = ensure_toc_line(&repo.user_media_toc(), "Assets.lua")?;
+    Ok(ImageReport { image, toc_changed })
+}
+
 /// Replaces the block with the same id, or appends a new block.
 pub fn write_lua(pack: &Path, id: &str, block: &str) -> Result<(), String> {
     if let Some(parent) = pack.parent() {
@@ -170,15 +378,24 @@ pub fn write_lua(pack: &Path, id: &str, block: &str) -> Result<(), String> {
         Ok(text) => text,
         Err(_) => String::new(),
     };
-    let begin = format!("-- BEGIN DingScare flipbook {id}");
-    let end = format!("-- END DingScare flipbook {id}");
     // Markers are whole lines: custom.foo must never match custom.foo-2.
     let mut lines: Vec<String> = existing.lines().map(str::to_string).collect();
     let block_lines: Vec<String> = block.trim_end().lines().map(str::to_string).collect();
-    match lines.iter().position(|line| line.trim() == begin) {
+    let matches_id = |line: &str, prefix: &str| {
+        line.trim().starts_with(prefix) && line.split_whitespace().last() == Some(id)
+    };
+    match lines
+        .iter()
+        .position(|line| matches_id(line, "-- BEGIN DingScare"))
+    {
         Some(start) => {
-            let Some(offset) = lines[start..].iter().position(|line| line.trim() == end) else {
-                return Err(format!("{begin} has no matching END line"));
+            let Some(offset) = lines[start..]
+                .iter()
+                .position(|line| matches_id(line, "-- END DingScare"))
+            else {
+                return Err(format!(
+                    "-- BEGIN DingScare block for {id} has no matching END line"
+                ));
             };
             let stop = start + offset;
             let mut updated = lines[..start].to_vec();
@@ -279,7 +496,9 @@ pub fn remove_scare(repo: &Repo, id: &str) -> Result<RemoveReport, String> {
         }
     }
     if blocks == 0 {
-        return Err(format!("No block for {id} in DefaultPack.lua or DingScare_UserMedia/Assets.lua"));
+        return Err(format!(
+            "No block for {id} in DefaultPack.lua or DingScare_UserMedia/Assets.lua"
+        ));
     }
 
     let mut finale_cleared = false;
@@ -309,11 +528,13 @@ pub fn remove_scare(repo: &Repo, id: &str) -> Result<RemoveReport, String> {
     let mut kept = Vec::new();
     for texture in textures {
         let normalized = texture.replace("\\\\", "\\").replace('\\', "/");
-        if !normalized.contains("/media/flipbooks/") {
-            kept.push(format!("{texture} (outside media/flipbooks)"));
+        if !normalized.contains("/media/flipbooks/") && !normalized.contains("/media/images/") {
+            kept.push(format!("{texture} (outside pack media)"));
             continue;
         }
-        let relative = normalized.strip_prefix("Interface/AddOns/").unwrap_or(&normalized);
+        let relative = normalized
+            .strip_prefix("Interface/AddOns/")
+            .unwrap_or(&normalized);
         let target = repo.root.join(relative);
         if !target.starts_with(&repo.root) {
             kept.push(format!("{texture} (bad path)"));
@@ -334,7 +555,13 @@ pub fn remove_scare(repo: &Repo, id: &str) -> Result<RemoveReport, String> {
         fs::write(&pack, updated).map_err(|e| format!("write {}: {e}", pack.display()))?;
         packs.push(pack);
     }
-    Ok(RemoveReport { blocks, deleted, kept, packs, finale_cleared })
+    Ok(RemoveReport {
+        blocks,
+        deleted,
+        kept,
+        packs,
+        finale_cleared,
+    })
 }
 
 fn texture_from_line(line: &str) -> Option<String> {
@@ -401,9 +628,16 @@ fn collect_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), 
         if path.is_dir() {
             collect_files(root, &path, out)?;
         } else if path.is_file() {
-            let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+            let name = path
+                .file_name()
+                .and_then(|value| value.to_str())
+                .unwrap_or("");
             if !name.starts_with('.') {
-                out.push(path.strip_prefix(root).map_err(|e| e.to_string())?.to_path_buf());
+                out.push(
+                    path.strip_prefix(root)
+                        .map_err(|e| e.to_string())?
+                        .to_path_buf(),
+                );
             }
         }
     }
@@ -417,15 +651,20 @@ fn zip_folder(root: &Path, folder: &str, output: &Path) -> Result<u64, String> {
     collect_files(root, &source, &mut files)?;
     let file = fs::File::create(output).map_err(|e| format!("create {}: {e}", output.display()))?;
     let mut zip = zip::ZipWriter::new(file);
-    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
     for relative in &files {
         let name = relative.to_string_lossy().replace('\\', "/");
-        zip.start_file(name, options).map_err(|e| format!("zip entry: {e}"))?;
-        let mut input = fs::File::open(root.join(relative)).map_err(|e| format!("open {relative:?}: {e}"))?;
+        zip.start_file(name, options)
+            .map_err(|e| format!("zip entry: {e}"))?;
+        let mut input =
+            fs::File::open(root.join(relative)).map_err(|e| format!("open {relative:?}: {e}"))?;
         std::io::copy(&mut input, &mut zip).map_err(|e| format!("write {relative:?}: {e}"))?;
     }
     zip.finish().map_err(|e| format!("finish zip: {e}"))?;
-    fs::metadata(output).map(|meta| meta.len()).map_err(|e| format!("stat {}: {e}", output.display()))
+    fs::metadata(output)
+        .map(|meta| meta.len())
+        .map_err(|e| format!("stat {}: {e}", output.display()))
 }
 
 /// Builds CurseForge-style zips for the addon and the optional user-media addon.
@@ -444,14 +683,22 @@ pub fn package_release(repo: &Repo, version: Option<&str>) -> Result<ReleaseRepo
     };
     let safe_version: String = version
         .chars()
-        .map(|character| if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-') { character } else { '-' })
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-') {
+                character
+            } else {
+                '-'
+            }
+        })
         .collect();
     let dist = repo.root.join("dist");
     fs::create_dir_all(&dist).map_err(|e| format!("create {}: {e}", dist.display()))?;
 
     let mut warnings = Vec::new();
     if let Ok(text) = fs::read_to_string(&toc) {
-        let interface = text.lines().find_map(|line| line.trim().strip_prefix("## Interface:").map(str::trim));
+        let interface = text
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("## Interface:").map(str::trim));
         match interface {
             Some("16001") => {}
             Some(other) => warnings.push(format!("TOC interface is {other}, expected 16001")),
@@ -465,7 +712,9 @@ pub fn package_release(repo: &Repo, version: Option<&str>) -> Result<ReleaseRepo
     for folder in ["DingScare", "DingScare_UserMedia"] {
         if !repo.root.join(folder).is_dir() {
             if folder == "DingScare_UserMedia" {
-                warnings.push("DingScare_UserMedia not present; packaged only the main addon".to_string());
+                warnings.push(
+                    "DingScare_UserMedia not present; packaged only the main addon".to_string(),
+                );
             }
             continue;
         }
@@ -473,7 +722,11 @@ pub fn package_release(repo: &Repo, version: Option<&str>) -> Result<ReleaseRepo
         let size = zip_folder(&repo.root, folder, &output)?;
         files.push((output, size));
     }
-    Ok(ReleaseReport { files, version, warnings })
+    Ok(ReleaseReport {
+        files,
+        version,
+        warnings,
+    })
 }
 
 /// Runs the repository deploy script. Returns its combined output.
@@ -513,12 +766,24 @@ pub fn run_tests(repo: &Repo) -> Result<String, String> {
         .current_dir(&repo.root)
         .output()
         .map_err(|e| format!("start lua: {e}"))?;
-    log.push_str(&format!("$ lua tests/run.lua\n{}{}\n", String::from_utf8_lossy(&lua.stdout), String::from_utf8_lossy(&lua.stderr)));
+    log.push_str(&format!(
+        "$ lua tests/run.lua\n{}{}\n",
+        String::from_utf8_lossy(&lua.stdout),
+        String::from_utf8_lossy(&lua.stderr)
+    ));
     let mut failed = !lua.status.success();
 
-    match std::process::Command::new("luacheck").arg(".").current_dir(&repo.root).output() {
+    match std::process::Command::new("luacheck")
+        .arg(".")
+        .current_dir(&repo.root)
+        .output()
+    {
         Ok(lint) => {
-            log.push_str(&format!("$ luacheck .\n{}{}\n", String::from_utf8_lossy(&lint.stdout), String::from_utf8_lossy(&lint.stderr)));
+            log.push_str(&format!(
+                "$ luacheck .\n{}{}\n",
+                String::from_utf8_lossy(&lint.stdout),
+                String::from_utf8_lossy(&lint.stderr)
+            ));
             failed |= !lint.status.success();
         }
         Err(error) => {
@@ -526,11 +791,7 @@ pub fn run_tests(repo: &Repo) -> Result<String, String> {
             failed = true;
         }
     }
-    if failed {
-        Err(log)
-    } else {
-        Ok(log)
-    }
+    if failed { Err(log) } else { Ok(log) }
 }
 
 /// Lowercase slug used in media file names.
@@ -552,7 +813,11 @@ pub fn slugify(path: &Path) -> String {
         }
     }
     let slug = slug.trim_matches('-').to_string();
-    if slug.is_empty() { "clip".to_string() } else { slug }
+    if slug.is_empty() {
+        "clip".to_string()
+    } else {
+        slug
+    }
 }
 
 #[cfg(test)]
@@ -567,7 +832,10 @@ mod tests {
 
     #[test]
     fn lua_round_trip_escapes_backslashes() {
-        assert_eq!(lua_string("Interface\\AddOns\\X"), "\"Interface\\\\AddOns\\\\X\"");
+        assert_eq!(
+            lua_string("Interface\\AddOns\\X"),
+            "\"Interface\\\\AddOns\\\\X\""
+        );
         assert_eq!(lua_string("Interface\\\\AddOns"), "\"Interface\\\\AddOns\"");
     }
 
@@ -596,7 +864,13 @@ mod tests {
         assert_eq!(scares.len(), 1);
         assert_eq!(scares[0].id, "custom.a");
         assert_eq!(scares[0].kind, "flipbook");
-        assert_eq!(fs::read_to_string(&pack).unwrap().matches("BEGIN DingScare").count(), 1);
+        assert_eq!(
+            fs::read_to_string(&pack)
+                .unwrap()
+                .matches("BEGIN DingScare")
+                .count(),
+            1
+        );
 
         let other = FlipbookFields {
             id: "custom.a-2".into(),
@@ -611,35 +885,135 @@ mod tests {
         };
         write_lua(&pack, "custom.a-2", &lua_block(&other)).unwrap();
         write_lua(&pack, "custom.a", &block).unwrap();
-        let ids: Vec<String> = list_scares(&pack, "custom").into_iter().map(|scare| scare.id).collect();
+        let ids: Vec<String> = list_scares(&pack, "custom")
+            .into_iter()
+            .map(|scare| scare.id)
+            .collect();
         assert_eq!(ids, vec!["custom.a".to_string(), "custom.a-2".to_string()]);
         let text = fs::read_to_string(&pack).unwrap();
-        assert_eq!(text.matches("-- END DingScare flipbook custom.a-2").count(), 1);
+        assert_eq!(
+            text.matches("-- END DingScare flipbook custom.a-2").count(),
+            1
+        );
         let _ = fs::remove_dir_all(&dir);
     }
     #[test]
+    fn replaces_image_blocks_by_id() {
+        let dir =
+            std::env::temp_dir().join(format!("dingscare-image-block-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let pack = dir.join("Assets.lua");
+        let first = ImageFields {
+            id: "custom.face".into(),
+            texture: image_game_path("face.png"),
+            sound: sound_game_path("scream.ogg"),
+            duration: 1.0,
+        };
+        write_lua(&pack, &first.id, &image_lua_block(&first)).unwrap();
+        let second = ImageFields {
+            duration: 2.5,
+            ..first
+        };
+        write_lua(&pack, &second.id, &image_lua_block(&second)).unwrap();
+        let text = fs::read_to_string(&pack).unwrap();
+        assert_eq!(
+            text.matches("-- BEGIN DingScare image custom.face").count(),
+            1
+        );
+        assert!(text.contains("duration = 2.500"));
+        assert_eq!(list_scares(&pack, "user").len(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn imports_images_and_sounds_and_protects_referenced_sounds() {
+        let dir = std::env::temp_dir().join(format!("dingscare-media-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("DingScare_UserMedia")).unwrap();
+        fs::write(
+            dir.join("DingScare_UserMedia/DingScare_UserMedia.toc"),
+            "## Interface: 16001\nAssets.lua\n",
+        )
+        .unwrap();
+        let source_image = dir.join("face.png");
+        let source_sound = dir.join("scream.ogg");
+        fs::write(&source_image, b"image").unwrap();
+        fs::write(&source_sound, b"sound").unwrap();
+        let repo = Repo { root: dir.clone() };
+
+        let sound = import_sound(&repo, &source_sound).unwrap();
+        assert_eq!(sound, dir.join(SOUND_DIR).join("scream.ogg"));
+        let sound_path = sound_game_path("scream.ogg");
+        let image = create_image(&repo, &source_image, "custom.face", 1.25, &sound_path).unwrap();
+        assert!(image.image.is_file());
+        assert!(image.toc_changed == false);
+        let text = fs::read_to_string(repo.user_media_pack()).unwrap();
+        assert!(text.contains("type = \"image\""));
+        assert!(
+            text.contains(
+                "Interface\\\\AddOns\\\\DingScare_UserMedia\\\\media\\\\images\\\\face.png"
+            )
+        );
+        assert!(
+            list_all(&repo)
+                .iter()
+                .any(|scare| scare.id == "custom.face" && scare.kind == "image")
+        );
+
+        let duplicate = create_image(&repo, &source_image, "custom.face", 1.0, &sound_path);
+        assert!(duplicate.unwrap_err().contains("already exists"));
+        assert!(
+            delete_sound(&repo, "scream.ogg")
+                .unwrap_err()
+                .contains("used by a scare")
+        );
+
+        remove_scare(&repo, "custom.face").unwrap();
+        assert!(!image.image.exists());
+        assert!(delete_sound(&repo, "scream.ogg").is_ok());
+        assert!(!repo.sound_dir().join("scream.ogg").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn removes_from_both_packs_and_keeps_builtin_media() {
-        let dir = std::env::temp_dir().join(format!("dingscare-remove-test-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("dingscare-remove-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("DingScare_UserMedia/media/flipbooks")).unwrap();
         fs::create_dir_all(dir.join("DingScare/media/placeholder")).unwrap();
         let default = dir.join("DingScare/DefaultPack.lua");
         let custom = dir.join("DingScare_UserMedia/Assets.lua");
         fs::write(dir.join("DingScare/media/placeholder/one.png"), b"png").unwrap();
-        fs::write(dir.join("DingScare_UserMedia/media/flipbooks/one.png"), b"png").unwrap();
+        fs::write(
+            dir.join("DingScare_UserMedia/media/flipbooks/one.png"),
+            b"png",
+        )
+        .unwrap();
         fs::write(&default, "-- BEGIN DingScare image placeholder.one\nDingScare:Register({\n\tid = \"placeholder.one\",\n\ttype = \"image\",\n\ttexture = \"Interface\\\\AddOns\\\\DingScare\\\\media\\\\placeholder\\\\one.png\",\n})\n-- END DingScare image placeholder.one\n-- BEGIN DingScare image placeholder.finale\nDingScare:Register({\n\tid = \"placeholder.finale\",\n\ttype = \"image\",\n\ttexture = \"Interface\\\\AddOns\\\\DingScare\\\\media\\\\placeholder\\\\finale.png\",\n})\n-- END DingScare image placeholder.finale\nDingScare:SetFinale(\"placeholder.finale\")\n").unwrap();
         fs::write(&custom, "-- BEGIN DingScare flipbook custom.one\nDingScare:Register({\n\tid = \"custom.one\",\n\ttype = \"flipbook\",\n\ttexture = \"Interface\\\\AddOns\\\\DingScare_UserMedia\\\\media\\\\flipbooks\\\\one.png\",\n})\n-- END DingScare flipbook custom.one\n").unwrap();
         let repo = Repo { root: dir.clone() };
 
         let all = list_all(&repo);
         assert_eq!(all.len(), 3);
-        assert!(all.iter().any(|scare| scare.id == "placeholder.one" && scare.source == "built-in"));
-        assert!(all.iter().any(|scare| scare.id == "custom.one" && scare.source == "user"));
+        assert!(
+            all.iter()
+                .any(|scare| scare.id == "placeholder.one" && scare.source == "built-in")
+        );
+        assert!(
+            all.iter()
+                .any(|scare| scare.id == "custom.one" && scare.source == "user")
+        );
 
         let report = remove_scare(&repo, "placeholder.one").unwrap();
         assert_eq!(report.blocks, 1);
         assert!(dir.join("DingScare/media/placeholder/one.png").is_file());
-        assert!(!fs::read_to_string(&default).unwrap().contains("placeholder.one\""));
+        assert!(
+            !fs::read_to_string(&default)
+                .unwrap()
+                .contains("placeholder.one\"")
+        );
 
         let report = remove_scare(&repo, "placeholder.finale").unwrap();
         assert!(report.finale_cleared);
@@ -647,20 +1021,32 @@ mod tests {
 
         let report = remove_scare(&repo, "custom.one").unwrap();
         assert_eq!(report.deleted.len(), 1);
-        assert!(!dir.join("DingScare_UserMedia/media/flipbooks/one.png").is_file());
+        assert!(
+            !dir.join("DingScare_UserMedia/media/flipbooks/one.png")
+                .is_file()
+        );
         assert!(remove_scare(&repo, "custom.one").is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn packages_release_zips_with_toc_version() {
-        let dir = std::env::temp_dir().join(format!("dingscare-package-test-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("dingscare-package-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("DingScare")).unwrap();
         fs::create_dir_all(dir.join("DingScare_UserMedia/media/flipbooks")).unwrap();
-        fs::write(dir.join("DingScare/DingScare.toc"), "## Interface: 16001\n## Version: 1.2.3\n").unwrap();
+        fs::write(
+            dir.join("DingScare/DingScare.toc"),
+            "## Interface: 16001\n## Version: 1.2.3\n",
+        )
+        .unwrap();
         fs::write(dir.join("DingScare/Config.lua"), "return true\n").unwrap();
-        fs::write(dir.join("DingScare_UserMedia/DingScare_UserMedia.toc"), "## Interface: 16001\n").unwrap();
+        fs::write(
+            dir.join("DingScare_UserMedia/DingScare_UserMedia.toc"),
+            "## Interface: 16001\n",
+        )
+        .unwrap();
         let repo = Repo { root: dir.clone() };
         let report = package_release(&repo, None).unwrap();
         assert_eq!(report.version, "1.2.3");
@@ -670,7 +1056,9 @@ mod tests {
         assert!(main_zip.is_file());
         let file = fs::File::open(&main_zip).unwrap();
         let mut archive = zip::ZipArchive::new(file).unwrap();
-        let names: Vec<String> = (0..archive.len()).map(|index| archive.by_index(index).unwrap().name().to_string()).collect();
+        let names: Vec<String> = (0..archive.len())
+            .map(|index| archive.by_index(index).unwrap().name().to_string())
+            .collect();
         assert!(names.contains(&"DingScare/DingScare.toc".to_string()));
         assert!(names.contains(&"DingScare/Config.lua".to_string()));
         assert!(!names.iter().any(|name| name.contains("dist")));
@@ -679,10 +1067,15 @@ mod tests {
 
     #[test]
     fn version_override_updates_toc_and_zip_name() {
-        let dir = std::env::temp_dir().join(format!("dingscare-version-test-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("dingscare-version-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("DingScare")).unwrap();
-        fs::write(dir.join("DingScare/DingScare.toc"), "## Interface: 16001\n## Version: 0.0.0\n").unwrap();
+        fs::write(
+            dir.join("DingScare/DingScare.toc"),
+            "## Interface: 16001\n## Version: 0.0.0\n",
+        )
+        .unwrap();
         fs::write(dir.join("DingScare/Config.lua"), "return true\n").unwrap();
         let repo = Repo { root: dir.clone() };
         let report = package_release(&repo, Some("2.5.0")).unwrap();
@@ -692,5 +1085,4 @@ mod tests {
         assert!(toc.contains("## Version: 2.5.0"));
         let _ = fs::remove_dir_all(&dir);
     }
-
 }

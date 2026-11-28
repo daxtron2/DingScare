@@ -3,11 +3,12 @@
 
 The addon has no removal UI; DingScare Studio is the primary remover. This
 script is the CLI path for either pack. It deletes only textures under
-media/flipbooks/ that no remaining block uses; bundled media/placeholder/
-files are always kept. Removing a finale also drops its SetFinale line.
+media/flipbooks/ or media/images/ that no remaining block uses; media outside
+those pack folders is always kept. Removing a finale also drops its SetFinale
+line.
 
 Usage:
-    python tools/remove_scare.py placeholder.scare5
+    python tools/remove_scare.py custom.example
     python tools/remove_scare.py custom.foo --yes
 """
 
@@ -49,20 +50,27 @@ def find_blocks(lines, asset_id):
 
 def media_target(pack_path, texture):
     normalized = re.sub(r"/+", "/", texture.replace("\\\\", "\\").replace("\\", "/"))
-    marker = "/media/flipbooks/"
-    if marker not in normalized:
+    if "/media/flipbooks/" in normalized:
+        folder = "flipbooks"
+    elif "/media/images/" in normalized:
+        folder = "images"
+    else:
         return None
+    if "/AddOns/" not in normalized:
+        return None
+    addon = normalized.split("/AddOns/", 1)[1].split("/", 1)[0]
     name = normalized.rsplit("/", 1)[-1]
-    target = (pack_path.parent / "media" / "flipbooks" / name).resolve()
-    folder = (pack_path.parent / "media" / "flipbooks").resolve()
-    if target.parent != folder:
+    repo_root = pack_path.parent.parent
+    target = (repo_root / addon / "media" / folder / name).resolve()
+    allowed = (repo_root / addon / "media" / folder).resolve()
+    if target.parent != allowed:
         return None
     return target
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Delete a scare block and its unused custom sheet.")
-    parser.add_argument("id", help="asset id, for example placeholder.scare5")
+    parser = argparse.ArgumentParser(description="Delete a scare block and its unused custom sheet or image.")
+    parser.add_argument("id", help="asset id, for example custom.example")
     parser.add_argument("--pack", action="append", default=None, help="limit to one pack file (repeatable)")
     parser.add_argument("--yes", action="store_true", help="write the packs and delete the sheet")
     args = parser.parse_args()
@@ -118,7 +126,7 @@ def main():
     for texture in textures:
         target = media_target(plans[0][0], texture)
         if target is None:
-            kept.append((texture, "outside media/flipbooks/"))
+            kept.append((texture, "outside pack media"))
         elif not target.is_file():
             kept.append((texture, "already missing"))
         elif texture in remaining_text:

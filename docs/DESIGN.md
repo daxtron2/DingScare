@@ -144,7 +144,7 @@ DingScare/
   Core.lua        -- events, SavedVariables, scheduling, Register()
   Player.lua      -- frame, textures, animations, sound
   Options.lua     -- settings panel, slash commands
-  DefaultPack.lua -- six bundled assets
+  DefaultPack.lua -- no built-in scares
   media/
 DingScare_UserMedia/   -- template, shipped separately
   DingScare_UserMedia.toc
@@ -203,7 +203,7 @@ DingScare_UserMedia/   -- template, shipped separately
 
 ## 7. Milestones
 
-1. **MVP:** TOC at 16001, event hook, six placeholder scares, per-scare geometry editing, `/dingscare test`.
+1. **MVP:** TOC at 16001, event hook, no built-in scares (user packs supply them), per-scare geometry editing, `/dingscare test`.
 2. **v0.2:** No-repeat logic, `FlipBook` player, options panel.
 3. **v0.3:** `Register()` API, `DingScare_UserMedia` template, finale hook.
 4. **v1.0:** Author-supplied default pack, in-game test pass, CurseForge packaging under the Forever game version.

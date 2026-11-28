@@ -82,6 +82,7 @@ Status values: `todo`, `in progress`, `awaiting in-game check`, `done`.
 - **Files:** `DefaultPack.lua`
 - **Do:** Generate six simple placeholder images, sounds, and one 4x4 numbered flipbook sheet in `DingScare/media/placeholder/`. Register them. Register the placeholder finale and call `SetFinale`.
 - **Accept:** `/dingscare test` plays a registered placeholder, and Preview in the panel plays each one on demand.
+- **Note:** The placeholder pack was removed after MVP. `DefaultPack.lua` is intentionally empty and scares come from `DingScare_UserMedia`.
 
 ## Milestone 2: v0.2
 
@@ -137,7 +138,7 @@ Status values: `todo`, `in progress`, `awaiting in-game check`, `done`.
 ### T-16 Author media
 
 - **Status:** todo (author)
-- **Do:** Replace placeholders with the author's pack. Master audio with `tools/master_audio.sh`. Build sheets with `tools/make_sheet.sh`.
+- **Do:** Put the author's pack in `DingScare_UserMedia`. Master audio with `tools/master_audio.sh`. Build sheets with `tools/make_sheet.sh`.
 
 ### T-17 In-game test pass (author check)
 

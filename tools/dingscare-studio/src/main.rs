@@ -15,7 +15,9 @@ fn run_cli(args: &[String]) -> Result<(), String> {
         }
         "--build" => {
             if args.len() < 6 {
-                return Err("usage: dingscare-studio --build <media> <id> <size> <sound>".to_string());
+                return Err(
+                    "usage: dingscare-studio --build <media> <id> <size> <sound>".to_string(),
+                );
             }
             let size = args[4].parse::<u32>().map_err(|e| format!("size: {e}"))?;
             let report = media::build_from_media(
@@ -37,6 +39,45 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             );
             Ok(())
         }
+        "--add-image" => {
+            if args.len() < 6 {
+                return Err(
+                    "usage: dingscare-studio --add-image <file> <id> <duration> <sound>"
+                        .to_string(),
+                );
+            }
+            let duration = args[4]
+                .parse::<f64>()
+                .map_err(|e| format!("duration: {e}"))?;
+            let report = core::create_image(
+                &repo,
+                std::path::Path::new(&args[2]),
+                &args[3],
+                duration,
+                &args[5],
+            )?;
+            println!("Image:    {}", report.image.display());
+            if report.toc_changed {
+                println!("TOC:      added Assets.lua");
+            }
+            Ok(())
+        }
+        "--import-sound" => {
+            if args.len() < 3 {
+                return Err("usage: dingscare-studio --import-sound <file>".to_string());
+            }
+            let imported = core::import_sound(&repo, std::path::Path::new(&args[2]))?;
+            println!("Imported: {}", imported.display());
+            Ok(())
+        }
+        "--delete-sound" => {
+            if args.len() < 3 {
+                return Err("usage: dingscare-studio --delete-sound <name>".to_string());
+            }
+            let deleted = core::delete_sound(&repo, &args[2])?;
+            println!("Deleted:  {}", deleted.display());
+            Ok(())
+        }
         "--remove" => {
             if args.len() < 3 {
                 return Err("usage: dingscare-studio --remove <id>".to_string());
@@ -53,7 +94,11 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             let report = core::package_release(&repo, version)?;
             println!("Version: {}", report.version);
             for (path, size) in &report.files {
-                println!("Wrote:   {} ({:.1} MB)", path.display(), *size as f64 / 1_048_576.0);
+                println!(
+                    "Wrote:   {} ({:.1} MB)",
+                    path.display(),
+                    *size as f64 / 1_048_576.0
+                );
             }
             for warning in &report.warnings {
                 println!("Warning: {warning}");

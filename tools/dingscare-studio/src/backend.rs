@@ -16,6 +16,7 @@ pub struct Backend {
     status: String,
     busy: bool,
     scares: String,
+    sounds: String,
     sheet_path: String,
     repo_root: String,
     version: String,
@@ -28,6 +29,7 @@ impl Default for Backend {
             status: "Ready.".to_string(),
             busy: false,
             scares: String::new(),
+            sounds: String::new(),
             sheet_path: String::new(),
             repo_root: String::new(),
             version: String::new(),
@@ -62,12 +64,20 @@ impl Backend {
                     .collect::<Vec<_>>()
                     .join("\n");
                 self.scares_changed();
+                self.sounds = core::list_sounds(&repo)
+                    .iter()
+                    .map(|name| format!("{name}\t{}", core::sound_game_path(name)))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                self.sounds_changed();
                 self.repo_root_changed();
             }
             Err(error) => {
                 self.scares.clear();
-                self.repo_root = error.clone();
+                self.sounds.clear();
                 self.scares_changed();
+                self.sounds_changed();
+                self.repo_root = error.clone();
                 self.repo_root_changed();
             }
         }
@@ -121,7 +131,12 @@ impl Backend {
     qproperty!("status", Member = status, Notify = status_changed);
     qproperty!("busy", Member = busy, Notify = busy_changed);
     qproperty!("scares", Member = scares, Notify = scares_changed);
-    qproperty!("sheetPath", Member = sheet_path, Notify = sheet_path_changed);
+    qproperty!("sounds", Member = sounds, Notify = sounds_changed);
+    qproperty!(
+        "sheetPath",
+        Member = sheet_path,
+        Notify = sheet_path_changed
+    );
     qproperty!("repoRoot", Member = repo_root, Notify = repo_root_changed);
     qproperty!("version", Member = version, Notify = version_changed);
 
@@ -138,6 +153,9 @@ impl Backend {
     fn scares_changed(&mut self);
 
     #[qsignal]
+    fn sounds_changed(&mut self);
+
+    #[qsignal]
     fn sheet_path_changed(&mut self);
 
     #[qsignal]
@@ -145,7 +163,6 @@ impl Backend {
 
     #[qsignal]
     fn version_changed(&mut self);
-
 
     #[qslot]
     fn refresh(&mut self) {
@@ -159,7 +176,14 @@ impl Backend {
     }
 
     #[qslot]
-    fn build(&mut self, media_path: &String, asset_id: &String, size: i32, sound: &String, auto_deploy: bool) {
+    fn build(
+        &mut self,
+        media_path: &String,
+        asset_id: &String,
+        size: i32,
+        sound: &String,
+        auto_deploy: bool,
+    ) {
         let media_path = media_path.trim().to_string();
         let asset_id = asset_id.trim().to_string();
         let sound = sound.trim().to_string();
@@ -207,16 +231,123 @@ impl Backend {
     }
 
     #[qslot]
-    fn deploy(&mut self, purge: bool) {
-        self.start_job(if purge { "Deploying with purge" } else { "Deploying" }, move || {
+    fn import_sound(&mut self, path: &String) {
+        let path = path.trim().to_string();
+        if path.is_empty() {
+            self.append_log("Pick an OGG or MP3 first.");
+            return;
+        }
+        self.start_job("Importing sound", move || {
             let repo = Repo::discover()?;
-            let output = core::deploy(&repo, purge)?;
+            let imported = core::import_sound(&repo, std::path::Path::new(&path))?;
+            let name = imported
+                .file_name()
+                .and_then(|value| value.to_str())
+                .unwrap_or("sound");
             Ok(Done {
-                log: output,
-                status: "Deployed. Run /reload in game.".to_string(),
+                log: format!(
+                    "Imported: {}\nSounds:   {}\nPath:     {}",
+                    imported.display(),
+                    repo.sound_dir().display(),
+                    core::sound_game_path(name)
+                ),
+                status: format!("Imported {name}."),
                 sheet: None,
             })
         });
+    }
+
+    #[qslot]
+    fn delete_sound(&mut self, name: &String) {
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            self.append_log("Select a sound first.");
+            return;
+        }
+        self.start_job("Deleting sound", move || {
+            let repo = Repo::discover()?;
+            let deleted = core::delete_sound(&repo, &name)?;
+            Ok(Done {
+                log: format!("Deleted: {}", deleted.display()),
+                status: format!("Deleted {name}."),
+                sheet: None,
+            })
+        });
+    }
+
+    #[qslot]
+    fn create_image(
+        &mut self,
+        media_path: &String,
+        asset_id: &String,
+        duration: f64,
+        sound: &String,
+        auto_deploy: bool,
+    ) {
+        let media_path = media_path.trim().to_string();
+        let asset_id = asset_id.trim().to_string();
+        let sound = sound.trim().to_string();
+        if media_path.is_empty() {
+            self.append_log("Pick a PNG or JPEG first.");
+            return;
+        }
+        self.start_job("Creating image scare", move || {
+            let repo = Repo::discover()?;
+            let report = core::create_image(
+                &repo,
+                std::path::Path::new(&media_path),
+                &asset_id,
+                duration,
+                &sound,
+            )?;
+            let mut log = format!(
+                "Image:    {}\nPack:     {}\nSound:    {}",
+                report.image.display(),
+                repo.user_media_pack().display(),
+                sound
+            );
+            if report.toc_changed {
+                log.push_str("\nTOC:      added Assets.lua");
+            }
+            let mut status = "Created. Deploy skipped.".to_string();
+            if auto_deploy {
+                match core::deploy(&repo, false) {
+                    Ok(output) => {
+                        log.push_str(&format!("\n\n{output}"));
+                        status = "Created and deployed. Run /reload in game.".to_string();
+                    }
+                    Err(error) => {
+                        log.push_str(&format!("\n\nDEPLOY ERROR: {error}"));
+                        status = "Created, but deploy failed.".to_string();
+                    }
+                }
+            }
+            Ok(Done {
+                log,
+                status,
+                sheet: None,
+            })
+        });
+    }
+
+    #[qslot]
+    fn deploy(&mut self, purge: bool) {
+        self.start_job(
+            if purge {
+                "Deploying with purge"
+            } else {
+                "Deploying"
+            },
+            move || {
+                let repo = Repo::discover()?;
+                let output = core::deploy(&repo, purge)?;
+                Ok(Done {
+                    log: output,
+                    status: "Deployed. Run /reload in game.".to_string(),
+                    sheet: None,
+                })
+            },
+        );
     }
 
     #[qslot]
@@ -256,11 +387,19 @@ impl Backend {
         let version = version.trim().to_string();
         self.start_job("Building release zips", move || {
             let repo = Repo::discover()?;
-            let requested = if version.is_empty() { None } else { Some(version.as_str()) };
+            let requested = if version.is_empty() {
+                None
+            } else {
+                Some(version.as_str())
+            };
             let report = core::package_release(&repo, requested)?;
             let mut log = format!("Version: {}\n", report.version);
             for (path, size) in &report.files {
-                log.push_str(&format!("Wrote:   {} ({:.1} MB)\n", path.display(), *size as f64 / 1_048_576.0));
+                log.push_str(&format!(
+                    "Wrote:   {} ({:.1} MB)\n",
+                    path.display(),
+                    *size as f64 / 1_048_576.0
+                ));
             }
             for warning in &report.warnings {
                 log.push_str(&format!("Warning: {warning}\n"));
