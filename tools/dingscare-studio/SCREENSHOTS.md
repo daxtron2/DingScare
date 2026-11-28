@@ -30,6 +30,7 @@ Windows platform. The shell script covers non-Windows hosts.
 | `--screenshot-scale <f>` | `QT_SCALE_FACTOR`; default 1.0 in screenshot mode |
 | `--screenshot-size <W>x<H>` | Window size in device-independent pixels before the grab |
 | `--screenshot-tab <name>` | Start on `image`, `audio`, `flipbook`, `library`, `maintenance` or `release` |
+| `--screenshot-dialog <name>` | Open a dialog before the grab. `edit` opens the Edit scare dialog with the first registered scare, or a sample when none is registered. |
 
 Output is printed as the absolute path, then `WxH (devicePixelRatio N, tab <name>)`.
 Exit code is 0 on success, non-zero on failure (2 no window, 3 null image, 4 save failed).

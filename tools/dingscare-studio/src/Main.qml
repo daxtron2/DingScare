@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Fusion
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQuick.Dialogs
 import QtQuick.Window
 import dingscare_studio
@@ -18,26 +19,42 @@ ApplicationWindow {
     property int screenshotHeight: 0
     // Set from Rust by --screenshot-tab; -1 keeps the default tab.
     property int screenshotTab: -1
+    // Set from Rust by --screenshot-dialog; -1 opens no dialog.
+    property int screenshotDialog: -1
     width: screenshotWidth > 0 ? screenshotWidth : Math.max(320, Math.min(1120, availW - 32))
     height: screenshotHeight > 0 ? screenshotHeight : Math.max(240, Math.min(860, availH - 70))
     minimumWidth: screenshotWidth > 0 ? Math.min(860, screenshotWidth) : 860
     minimumHeight: screenshotHeight > 0 ? Math.min(620, screenshotHeight) : 620
     visible: true
     title: "DingScare Studio"
-    color: "#0e1114"
+    color: app.cBg
 
     property int tab: 0
     property bool developerMode: false
     readonly property var studio: Backend
     readonly property var soundOptions: studio.sounds.length ? studio.sounds.split("\n") : []
+    // Color tokens. No hex literal appears outside this block.
     readonly property color cBg: "#0e1114"
     readonly property color cSurface: "#171c22"
     readonly property color cSurface2: "#12171c"
+    readonly property color cField: "#10151a"
+    readonly property color cLog: "#0a0e11"
+    readonly property color cRaised: "#1d242b"
+    readonly property color cPressed: "#232b34"
     readonly property color cLine: "#2a323b"
+    readonly property color cLineStrong: "#39434e"
     readonly property color cText: "#e8e4dc"
+    readonly property color cTextDim: "#b6bec7"
     readonly property color cMuted: "#8b939c"
+    readonly property color cPlaceholder: "#7c868f"
     readonly property color cAccent: "#e0524a"
-    readonly property color cGreen: "#7dc47f"
+    readonly property color cAccentHover: "#ef6259"
+    readonly property color cAccentDown: "#d15c54"
+    readonly property color cOnAccent: "#11151a"
+    readonly property color cDanger: "#ff9a91"
+    readonly property color cDangerLine: "#6d3a38"
+    readonly property color cWarn: "#ffb4a8"
+    readonly property color cSuccess: "#7dc47f"
 
     Component.onCompleted: {
         if (screenshotTab >= 5)
@@ -45,6 +62,8 @@ ApplicationWindow {
         if (screenshotTab >= 0)
             tab = screenshotTab
         studio.refresh()
+        if (screenshotDialog >= 0)
+            openEditDialogForScreenshot()
     }
 
     function localPath(url) {
@@ -73,6 +92,21 @@ ApplicationWindow {
         if (flipbookIdField.autoValue) flipbookIdField.text = "custom." + slugify(path)
     }
 
+    function openEditDialogForScreenshot() {
+        var rows = studio.scares.length ? studio.scares.split("\n") : []
+        var parts = rows.length
+            ? rows[0].split("\t")
+            : ["custom.example-scare", "image", "user", "", "", "0.5", "0.5", "0.4", "0.4"]
+        editDialog.target = parts[0]
+        editDialog.soundPath = parts[3] || ""
+        editDurationField.text = parts[4] || ""
+        editXField.text = parts[5] || ""
+        editYField.text = parts[6] || ""
+        editWidthField.text = parts[7] || ""
+        editHeightField.text = parts[8] || ""
+        editDialog.open()
+    }
+
     function soundPath(box) {
         if (box.currentIndex < 0) return ""
         var parts = box.displayText.split("\t")
@@ -94,6 +128,16 @@ ApplicationWindow {
         return parts[parts.length - 1] || path
     }
 
+    // Classifies the status line by content, not by its prefix.
+    readonly property string statusKind: {
+        var text = studio.status ? studio.status.toLowerCase() : ""
+        if (text.indexOf("fail") !== -1 || text.indexOf("error") !== -1 || text.indexOf("could not") !== -1)
+            return "danger"
+        if (text.length === 0 || text.indexOf("ready") === 0)
+            return "muted"
+        return "ok"
+    }
+
     component StudioButton: Button {
         id: control
         property bool primary: false
@@ -106,7 +150,9 @@ ApplicationWindow {
         enabled: !studio.busy
         contentItem: Text {
             text: control.text
-            color: control.primary ? "#11151a" : (control.danger ? "#ff9a91" : "#dfe3e8")
+            color: !control.enabled
+                ? app.cMuted
+                : (control.primary ? app.cOnAccent : (control.danger ? app.cDanger : app.cTextDim))
             font.pixelSize: 13
             font.weight: control.primary ? Font.DemiBold : Font.Normal
             horizontalAlignment: Text.AlignHCenter
@@ -116,12 +162,14 @@ ApplicationWindow {
         ToolTip.text: control.tip
         ToolTip.delay: 600
         background: Rectangle {
-            radius: 7
+            radius: 6
             color: control.primary
-                ? (control.down ? "#b8443d" : control.hovered ? "#ef6259" : "#e0524a")
-                : (control.down ? "#232b34" : control.hovered ? "#20272f" : "#171d23")
-            border.width: 1
-            border.color: control.primary ? "#e0524a" : (control.danger ? "#6d3a38" : "#2f3842")
+                ? (control.down ? app.cAccentDown : control.hovered ? app.cAccentHover : app.cAccent)
+                : (control.down ? app.cPressed : control.hovered ? app.cRaised : app.cField)
+            border.width: control.activeFocus ? 2 : 1
+            border.color: control.activeFocus
+                ? (control.primary ? app.cText : app.cAccent)
+                : (control.primary ? app.cAccent : (control.danger ? app.cDangerLine : app.cLineStrong))
             opacity: control.enabled ? 1.0 : 0.45
         }
     }
@@ -129,34 +177,48 @@ ApplicationWindow {
     component StudioField: TextField {
         id: control
         property bool autoValue: false
+        property bool numeric: false
+        property bool invalid: false
         property string tip: ""
         implicitHeight: 34
+        enabled: !app.studio.busy
         hoverEnabled: true
-        color: "#e8e4dc"
-        placeholderTextColor: "#66707a"
+        color: control.enabled ? app.cText : app.cMuted
+        placeholderTextColor: app.cPlaceholder
+        selectedTextColor: app.cOnAccent
+        selectionColor: app.cAccent
         selectByMouse: true
         leftPadding: 10
         rightPadding: 10
         font.pixelSize: 13
+        font.family: control.numeric ? "Consolas" : Qt.application.font.family
+        horizontalAlignment: control.numeric ? Text.AlignRight : Text.AlignLeft
         ToolTip.visible: control.tip.length > 0 && control.hovered
         ToolTip.text: control.tip
         ToolTip.delay: 600
         background: Rectangle {
             radius: 6
-            color: "#10151a"
-            border.width: 1
-            border.color: control.activeFocus ? "#e0524a" : "#2a323b"
+            color: app.cField
+            border.width: control.activeFocus || control.invalid ? 2 : 1
+            border.color: control.invalid
+                ? app.cDanger
+                : (control.activeFocus ? app.cAccent : (control.hovered ? app.cMuted : app.cLineStrong))
+            opacity: control.enabled ? 1.0 : 0.5
         }
     }
 
     component StudioCheck: CheckBox {
         id: control
         property string tip: ""
-        implicitHeight: 28
+        property bool jobLocked: true
+        implicitHeight: 32
         hoverEnabled: true
+        enabled: !(app.studio.busy && control.jobLocked)
         contentItem: Text {
             text: control.text
-            color: "#c6ccd4"
+            color: !control.enabled
+                ? app.cMuted
+                : (control.hovered || control.checked ? app.cText : app.cTextDim)
             font.pixelSize: 13
             leftPadding: control.indicator.width + 8
             verticalAlignment: Text.AlignVCenter
@@ -170,16 +232,25 @@ ApplicationWindow {
             width: 18
             height: 18
             radius: 4
-            color: control.checked ? "#e0524a" : "#10151a"
-            border.width: 1
-            border.color: control.checked ? "#e0524a" : "#39434e"
-            Text {
+            color: control.checked ? app.cAccent : app.cField
+            border.width: control.activeFocus ? 2 : 1
+            border.color: control.activeFocus
+                ? app.cText
+                : (control.checked ? app.cAccent : (control.hovered ? app.cMuted : app.cLineStrong))
+            opacity: control.enabled ? 1.0 : 0.5
+            Shape {
                 anchors.centerIn: parent
-                text: "✓"
+                width: 10
+                height: 8
                 visible: control.checked
-                color: "#11151a"
-                font.pixelSize: 12
-                font.bold: true
+                ShapePath {
+                    strokeColor: app.cOnAccent
+                    strokeWidth: 2
+                    fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap
+                    joinStyle: ShapePath.RoundJoin
+                    PathPolyline { path: [Qt.point(1, 4.5), Qt.point(4, 7), Qt.point(9.5, 1.5)] }
+                }
             }
         }
     }
@@ -195,23 +266,30 @@ ApplicationWindow {
             leftPadding: 10
             rightPadding: 24
             text: control.displayText
-            color: "#e8e4dc"
+            color: control.enabled ? app.cText : app.cMuted
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
             radius: 6
-            color: "#10151a"
-            border.width: 1
-            border.color: control.activeFocus ? "#e0524a" : "#2a323b"
+            color: app.cField
+            border.width: control.activeFocus ? 2 : 1
+            border.color: control.activeFocus
+                ? app.cAccent
+                : (control.hovered ? app.cMuted : app.cLineStrong)
         }
         ToolTip.visible: control.tip.length > 0 && control.hovered
         ToolTip.text: control.tip
         ToolTip.delay: 600
-        indicator: Text {
+        indicator: Shape {
             x: control.width - width - 10
             y: (control.height - height) / 2
-            text: "▾"
-            color: "#8b939c"
+            width: 9
+            height: 6
+            ShapePath {
+                fillColor: control.enabled ? app.cMuted : app.cLineStrong
+                strokeWidth: 0
+                PathPolyline { path: [Qt.point(0, 0), Qt.point(9, 0), Qt.point(4.5, 6), Qt.point(0, 0)] }
+            }
         }
         delegate: ItemDelegate {
             id: sizeDelegate
@@ -219,12 +297,12 @@ ApplicationWindow {
             width: control.width
             contentItem: Text {
                 text: sizeDelegate.modelData
-                color: "#e8e4dc"
+                color: app.cText
                 font.pixelSize: 13
                 leftPadding: 10
                 verticalAlignment: Text.AlignVCenter
             }
-            background: Rectangle { color: sizeDelegate.hovered ? "#232b34" : "#10151a" }
+            background: Rectangle { color: sizeDelegate.hovered ? app.cRaised : app.cField }
         }
         popup: Popup {
             y: control.height + 2
@@ -239,9 +317,9 @@ ApplicationWindow {
             }
             background: Rectangle {
                 radius: 6
-                color: "#10151a"
+                color: app.cField
                 border.width: 1
-                border.color: "#2a323b"
+                border.color: app.cLineStrong
             }
         }
     }
@@ -282,24 +360,31 @@ ApplicationWindow {
             text: control.count > 0 && control.currentIndex >= 0
                 ? control.displayText.split("\t")[0]
                 : control.unassignedText
-            color: control.enabled ? "#e8e4dc" : "#66707a"
+            color: control.enabled ? app.cText : app.cMuted
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         background: Rectangle {
             radius: 6
-            color: "#10151a"
-            border.width: 1
-            border.color: control.activeFocus ? "#e0524a" : "#2a323b"
+            color: app.cField
+            border.width: control.activeFocus ? 2 : 1
+            border.color: control.activeFocus
+                ? app.cAccent
+                : (control.hovered ? app.cMuted : app.cLineStrong)
         }
         ToolTip.visible: control.tip.length > 0 && control.hovered
         ToolTip.text: control.tip
         ToolTip.delay: 600
-        indicator: Text {
+        indicator: Shape {
             x: control.width - width - 10
             y: (control.height - height) / 2
-            text: "▾"
-            color: "#8b939c"
+            width: 9
+            height: 6
+            ShapePath {
+                fillColor: control.enabled ? app.cMuted : app.cLineStrong
+                strokeWidth: 0
+                PathPolyline { path: [Qt.point(0, 0), Qt.point(9, 0), Qt.point(4.5, 6), Qt.point(0, 0)] }
+            }
         }
         delegate: ItemDelegate {
             id: soundDelegate
@@ -307,12 +392,12 @@ ApplicationWindow {
             width: control.width
             contentItem: Text {
                 text: modelData.split("\t")[0]
-                color: "#e8e4dc"
+                color: app.cText
                 font.pixelSize: 13
                 leftPadding: 10
                 verticalAlignment: Text.AlignVCenter
             }
-            background: Rectangle { color: soundDelegate.hovered ? "#232b34" : "#10151a" }
+            background: Rectangle { color: soundDelegate.hovered ? app.cRaised : app.cField }
         }
         popup: Popup {
             y: control.height + 2
@@ -327,9 +412,9 @@ ApplicationWindow {
             }
             background: Rectangle {
                 radius: 6
-                color: "#10151a"
+                color: app.cField
                 border.width: 1
-                border.color: "#2a323b"
+                border.color: app.cLineStrong
             }
         }
     }
@@ -359,7 +444,7 @@ ApplicationWindow {
                 Text {
                     text: "STUDIO · Forever 1.60.1"
                     color: app.cMuted
-                    font.pixelSize: 10
+                    font.pixelSize: 12
                     font.letterSpacing: 1.2
                 }
             }
@@ -371,14 +456,14 @@ ApplicationWindow {
                 Text {
                     text: "Repository"
                     color: app.cMuted
-                    font.pixelSize: 10
+                    font.pixelSize: 12
                     horizontalAlignment: Text.AlignRight
                     Layout.alignment: Qt.AlignRight
                 }
                 Text {
                     text: studio.repoRoot
-                    color: "#b6bec7"
-                    font.pixelSize: 11
+                    color: app.cTextDim
+                    font.pixelSize: 12
                     font.family: "Consolas"
                     elide: Text.ElideMiddle
                     Layout.maximumWidth: 520
@@ -389,6 +474,7 @@ ApplicationWindow {
 
             StudioCheck {
                 text: "Developer"
+                jobLocked: false
                 tip: "Show the Release tab for building CurseForge-style zips."
                 onToggled: {
                     app.developerMode = checked
@@ -396,11 +482,18 @@ ApplicationWindow {
                 }
             }
 
-            BusyIndicator {
-                running: studio.busy
+            Rectangle {
                 visible: studio.busy
-                Layout.preferredWidth: 28
-                Layout.preferredHeight: 28
+                Layout.preferredWidth: 8
+                Layout.preferredHeight: 8
+                radius: 2
+                color: app.cAccent
+                SequentialAnimation on opacity {
+                    running: studio.busy
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1.0; to: 0.25; duration: 600; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 0.25; to: 1.0; duration: 600; easing.type: Easing.InOutSine }
+                }
             }
         }
     }
@@ -428,11 +521,16 @@ ApplicationWindow {
                     required property string modelData
                     width: navLabel.implicitWidth + 30
                     height: app.compact ? 40 : 46
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: app.tab = navItem.index
+                    Keys.onReturnPressed: app.tab = navItem.index
+                    Keys.onEnterPressed: app.tab = navItem.index
+                    HoverHandler { id: navHover }
                     Text {
                         id: navLabel
                         anchors.centerIn: parent
                         text: navItem.modelData
-                        color: app.tab === navItem.index ? app.cText : app.cMuted
+                        color: app.tab === navItem.index || navHover.hovered ? app.cText : app.cMuted
                         font.pixelSize: 13
                         font.weight: app.tab === navItem.index ? Font.DemiBold : Font.Normal
                     }
@@ -440,13 +538,17 @@ ApplicationWindow {
                         anchors.bottom: parent.bottom
                         width: parent.width
                         height: 2
-                        color: app.cAccent
-                        visible: app.tab === navItem.index
+                        color: app.tab === navItem.index
+                            ? app.cAccent
+                            : (navItem.activeFocus ? app.cText : navHover.hovered ? app.cLineStrong : "transparent")
                     }
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: app.tab = navItem.index
+                        onClicked: {
+                            navItem.forceActiveFocus()
+                            app.tab = navItem.index
+                        }
                     }
                 }
             }
@@ -1226,8 +1328,8 @@ ApplicationWindow {
                 Text {
                     text: "OUTPUT"
                     color: app.cMuted
-                    font.pixelSize: 10
-                    font.letterSpacing: 1.4
+                    font.pixelSize: 12
+                    font.letterSpacing: 1.2
                 }
                 Item { Layout.fillWidth: true }
                 StudioButton {
@@ -1248,12 +1350,12 @@ ApplicationWindow {
                     text: studio.log
                     readOnly: true
                     wrapMode: TextArea.Wrap
-                    color: "#b9c2cb"
-                    selectedTextColor: "#10151a"
-                    selectionColor: "#e0524a"
+                    color: app.cTextDim
+                    selectedTextColor: app.cOnAccent
+                    selectionColor: app.cAccent
                     font.family: "Consolas"
-                    font.pixelSize: 11
-                    background: Rectangle { color: "#0a0e11"; radius: 6 }
+                    font.pixelSize: 12
+                    background: Rectangle { color: app.cLog; radius: 6 }
                     onTextChanged: cursorPosition = length
                 }
             }
@@ -1271,17 +1373,28 @@ ApplicationWindow {
             anchors.fill: parent
             anchors.leftMargin: 16
             anchors.rightMargin: 16
+            spacing: 8
+            Rectangle {
+                Layout.preferredWidth: 6
+                Layout.preferredHeight: 6
+                radius: 2
+                color: app.statusKind === "danger"
+                    ? app.cDanger
+                    : (app.statusKind === "ok" ? app.cSuccess : app.cMuted)
+            }
             Text {
                 text: studio.status
-                color: studio.status.indexOf("Failed") === 0 ? "#ff9a91" : "#aeb7c0"
-                font.pixelSize: 11
+                color: app.statusKind === "danger"
+                    ? app.cDanger
+                    : (app.statusKind === "ok" ? app.cTextDim : app.cMuted)
+                font.pixelSize: 12
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
             Text {
                 text: "Rust · Qt Bridge"
-                color: "#5f6a74"
-                font.pixelSize: 10
+                color: app.cMuted
+                font.pixelSize: 12
             }
         }
     }

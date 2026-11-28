@@ -159,6 +159,9 @@ fn main() {
     if let Some(tab) = screenshot.as_ref().and_then(|options| options.tab) {
         app.set_initial_property("screenshotTab", &tab);
     }
+    if let Some(dialog) = screenshot.as_ref().and_then(|options| options.dialog) {
+        app.set_initial_property("screenshotDialog", &dialog);
+    }
     app.load_qml(include_bytes!("Main.qml"));
     if let Some(options) = &screenshot {
         screenshot::start(options);

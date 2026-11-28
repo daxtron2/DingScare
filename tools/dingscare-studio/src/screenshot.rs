@@ -18,6 +18,7 @@ pub struct Options {
     pub scale: f32,
     pub size: Option<(u32, u32)>,
     pub tab: Option<i32>,
+    pub dialog: Option<i32>,
 }
 
 /// Parses `--screenshot` and its modifiers. Returns `None` when the flag is absent.
@@ -30,6 +31,7 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
     let mut scale: Option<f32> = None;
     let mut size: Option<(u32, u32)> = None;
     let mut tab: Option<i32> = None;
+    let mut dialog: Option<i32> = None;
 
     let mut index = 1;
     while index < args.len() {
@@ -78,6 +80,13 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
                     .ok_or("--screenshot-tab needs a tab name")?;
                 tab = Some(parse_tab(value)?);
             }
+            "--screenshot-dialog" => {
+                index += 1;
+                let value = args
+                    .get(index)
+                    .ok_or("--screenshot-dialog needs a name")?;
+                dialog = Some(parse_dialog(value)?);
+            }
             other => return Err(format!("unsupported argument {other}")),
         }
         index += 1;
@@ -92,6 +101,7 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
         scale: scale.unwrap_or(1.0),
         size,
         tab,
+        dialog,
     }))
 }
 
@@ -110,6 +120,13 @@ fn parse_tab(value: &str) -> Result<i32, String> {
         }
     };
     Ok(index)
+}
+
+fn parse_dialog(value: &str) -> Result<i32, String> {
+    match value.to_ascii_lowercase().as_str() {
+        "edit" => Ok(0),
+        other => Err(format!("--screenshot-dialog: expected edit, got {other}")),
+    }
 }
 
 fn parse_size(value: &str) -> Result<(u32, u32), String> {
