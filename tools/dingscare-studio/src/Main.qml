@@ -13,10 +13,13 @@ ApplicationWindow {
     readonly property real availW: Screen.desktopAvailableWidth / dpr
     readonly property real availH: Screen.desktopAvailableHeight / dpr
     readonly property bool compact: availH < 820
-    width: Math.min(1120, availW - 32)
-    height: Math.min(860, availH - 70)
-    minimumWidth: 860
-    minimumHeight: 620
+    // Set from Rust before the component completes when --screenshot-size is used.
+    property int screenshotWidth: 0
+    property int screenshotHeight: 0
+    width: screenshotWidth > 0 ? screenshotWidth : Math.max(320, Math.min(1120, availW - 32))
+    height: screenshotHeight > 0 ? screenshotHeight : Math.max(240, Math.min(860, availH - 70))
+    minimumWidth: screenshotWidth > 0 ? Math.min(860, screenshotWidth) : 860
+    minimumHeight: screenshotHeight > 0 ? Math.min(620, screenshotHeight) : 620
     visible: true
     title: "DingScare Studio"
     color: "#0e1114"

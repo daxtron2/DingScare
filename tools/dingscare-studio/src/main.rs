@@ -1,6 +1,7 @@
 mod backend;
 mod core;
 mod media;
+mod screenshot;
 
 use qtbridge::QApp;
 
@@ -127,7 +128,15 @@ fn run_cli(args: &[String]) -> Result<(), String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() > 1 {
+    let screenshot = match screenshot::parse(&args) {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::exit(2);
+        }
+    };
+
+    if screenshot.is_none() && args.len() > 1 {
         match run_cli(&args) {
             Ok(()) => return,
             Err(error) => {
@@ -137,8 +146,23 @@ fn main() {
         }
     }
 
-    QApp::new()
-        .register::<backend::Backend>()
-        .load_qml(include_bytes!("Main.qml"))
-        .run();
+    if let Some(options) = &screenshot {
+        screenshot::apply_environment(options);
+    }
+
+    let mut app = QApp::new();
+    app.register::<backend::Backend>();
+    if let Some((width, height)) = screenshot.as_ref().and_then(|options| options.size) {
+        app.set_initial_property("screenshotWidth", &(width as i32));
+        app.set_initial_property("screenshotHeight", &(height as i32));
+    }
+    app.load_qml(include_bytes!("Main.qml"));
+    if let Some(options) = &screenshot {
+        screenshot::start(options);
+    }
+    let _exit_code = app.run();
+    if let Some(options) = &screenshot {
+        let code = screenshot::finish(options);
+        std::process::exit(code);
+    }
 }
