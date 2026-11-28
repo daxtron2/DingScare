@@ -31,7 +31,7 @@ Windows platform. The shell script covers non-Windows hosts.
 | `--screenshot-size <W>x<H>` | Window size in device-independent pixels before the grab |
 | `--screenshot-tab <name>` | Start on `image`, `audio`, `flipbook`, `library`, `maintenance` or `release` |
 
-Output is printed as the absolute path, then `WxH (devicePixelRatio N)`.
+Output is printed as the absolute path, then `WxH (devicePixelRatio N, tab <name>)`.
 Exit code is 0 on success, non-zero on failure (2 no window, 3 null image, 4 save failed).
 
 ## How it works

@@ -190,8 +190,22 @@ pub fn finish(options: &Options) -> i32 {
     let height = unsafe { ds_screenshot_height() };
     let dpr = unsafe { ds_screenshot_dpr() };
     println!("{}", absolute.display());
-    println!("{width}x{height} (devicePixelRatio {dpr})");
+    println!(
+        "{width}x{height} (devicePixelRatio {dpr}, tab {})",
+        tab_name(options.tab.unwrap_or(0))
+    );
     0
+}
+
+fn tab_name(index: i32) -> &'static str {
+    match index {
+        1 => "audio",
+        2 => "flipbook",
+        3 => "library",
+        4 => "maintenance",
+        5 => "release",
+        _ => "image",
+    }
 }
 
 fn absolute_path(path: &Path) -> PathBuf {
