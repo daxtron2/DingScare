@@ -1437,7 +1437,7 @@ ApplicationWindow {
                             font.bold: true
                         }
                         Text {
-                            text: "Writes dist/DingScare-<version>.zip and, when present, dist/DingScare_UserMedia-<version>.zip. The Version field is written to ## Version: in DingScare.toc before packaging, so the TOC and both filenames match. The archive root is the addon folder; UserMedia’s pack and media are included as currently curated."
+                            text: "Writes dist/DingScare-<version>.zip, dist/DingScare_UserMedia-<version>.zip and, when the portable studio is built, dist/DingScareStudio-<version>.zip. The Version field is written to ## Version: in DingScare.toc before packaging, so the TOC and the filenames match. The archive root is the addon folder; UserMedia’s pack and media are included as currently curated; the studio zip holds DingScareStudio.exe alone."
                             color: app.cMuted
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
@@ -1470,7 +1470,7 @@ ApplicationWindow {
                             StudioButton {
                                 text: studio.busy ? "Working…" : "Build release zips"
                                 primary: true
-                                tip: "Write dist/DingScare-<version>.zip and, when present, the UserMedia zip."
+                                tip: "Write dist/DingScare-<version>.zip, the UserMedia zip, and the portable studio zip."
                                 onClicked: studio.package_release(releaseVersionField.text)
                             }
                             StudioButton {

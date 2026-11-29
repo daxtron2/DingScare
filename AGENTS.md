@@ -89,6 +89,7 @@ In-game checks need the author. You cannot run the game client. When a task need
 - Width and height accept up to 2.0 screen fractions, mirroring `Config.MAX_SIZE` in the addon.
 - The Library search filters rows by asset id, kind, and sound. The count reads `n of m` while filtering.
 - The Audio dialog imports several files at once, and dropping several files on the list does the same.
+- Release packaging writes `dist/DingScareStudio-<version>.zip` beside the addon zips when `tools/build-studio.ps1` has produced `target/DingScareStudio.exe`. Without that exe it skips the zip and reports a warning.
 
 ## Definition of done for a task
 

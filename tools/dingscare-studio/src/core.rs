@@ -11,6 +11,7 @@ pub const USER_MEDIA_TOC: &str = "DingScare_UserMedia/DingScare_UserMedia.toc";
 pub const DEFAULT_PACK: &str = "DingScare/DefaultPack.lua";
 pub const TOC: &str = "DingScare/DingScare.toc";
 pub const DEPLOY_SCRIPT: &str = "tools/deploy.ps1";
+pub const STUDIO_EXE: &str = "tools/dingscare-studio/target/DingScareStudio.exe";
 
 pub const PACK_HEADER: &str = "-- Assets.lua\n\
 -- Custom flipbooks for the DingScare_UserMedia addon.\n\
@@ -839,6 +840,27 @@ fn zip_folder(root: &Path, folder: &str, output: &Path) -> Result<u64, String> {
         .map_err(|e| format!("stat {}: {e}", output.display()))
 }
 
+/// Packs one file at the archive root, for the portable studio exe.
+fn zip_file(source: &Path, output: &Path) -> Result<u64, String> {
+    let name = source
+        .file_name()
+        .and_then(|value| value.to_str())
+        .ok_or_else(|| format!("{} has no file name.", source.display()))?;
+    let file = fs::File::create(output).map_err(|e| format!("create {}: {e}", output.display()))?;
+    let mut zip = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    zip.start_file(name, options)
+        .map_err(|e| format!("zip entry: {e}"))?;
+    let mut input =
+        fs::File::open(source).map_err(|e| format!("open {}: {e}", source.display()))?;
+    std::io::copy(&mut input, &mut zip).map_err(|e| format!("write {name}: {e}"))?;
+    zip.finish().map_err(|e| format!("finish zip: {e}"))?;
+    fs::metadata(output)
+        .map(|meta| meta.len())
+        .map_err(|e| format!("stat {}: {e}", output.display()))
+}
+
 /// Builds CurseForge-style zips for the addon and the optional user-media addon.
 pub fn package_release(repo: &Repo, version: Option<&str>) -> Result<ReleaseReport, String> {
     let toc = repo.toc();
@@ -894,6 +916,16 @@ pub fn package_release(repo: &Repo, version: Option<&str>) -> Result<ReleaseRepo
         let size = zip_folder(&repo.root, folder, &output)?;
         files.push((output, size));
     }
+
+    let studio = repo.root.join(STUDIO_EXE);
+    if studio.is_file() {
+        let output = dist.join(format!("DingScareStudio-{safe_version}.zip"));
+        let size = zip_file(&studio, &output)?;
+        files.push((output, size));
+    } else {
+        warnings.push(format!("{STUDIO_EXE} is not built; skipped the studio zip"));
+    }
+
     Ok(ReleaseReport {
         files,
         version,
@@ -1315,11 +1347,22 @@ mod tests {
             "## Interface: 16001\n",
         )
         .unwrap();
+        fs::create_dir_all(dir.join("tools/dingscare-studio/target")).unwrap();
+        fs::write(dir.join(STUDIO_EXE), b"portable").unwrap();
         let repo = Repo { root: dir.clone() };
         let report = package_release(&repo, None).unwrap();
         assert_eq!(report.version, "1.2.3");
-        assert_eq!(report.files.len(), 2);
+        assert_eq!(report.files.len(), 3);
         assert!(report.warnings.is_empty());
+
+        let studio_zip = dir.join("dist/DingScareStudio-1.2.3.zip");
+        assert!(studio_zip.is_file());
+        let file = fs::File::open(&studio_zip).unwrap();
+        let mut archive = zip::ZipArchive::new(file).unwrap();
+        let names: Vec<String> = (0..archive.len())
+            .map(|index| archive.by_index(index).unwrap().name().to_string())
+            .collect();
+        assert_eq!(names, vec!["DingScareStudio.exe".to_string()]);
         let main_zip = dir.join("dist/DingScare-1.2.3.zip");
         assert!(main_zip.is_file());
         let file = fs::File::open(&main_zip).unwrap();
@@ -1349,6 +1392,15 @@ mod tests {
         let report = package_release(&repo, Some("2.5.0")).unwrap();
         assert_eq!(report.version, "2.5.0");
         assert!(dir.join("dist/DingScare-2.5.0.zip").is_file());
+        assert!(!dir.join("dist/DingScareStudio-2.5.0.zip").is_file());
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|warning| warning.contains("skipped the studio zip")),
+            "{:?}",
+            report.warnings
+        );
         let toc = fs::read_to_string(dir.join("DingScare/DingScare.toc")).unwrap();
         assert!(toc.contains("## Version: 2.5.0"));
         let _ = fs::remove_dir_all(&dir);
