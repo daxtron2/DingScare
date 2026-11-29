@@ -133,6 +133,8 @@ pub fn parse(args: &[String]) -> Result<Option<Options>, String> {
                     .map_err(|error| format!("--screenshot-click Y: {error}"))?;
                 click = Some((x, y));
             }
+            // Handled in main; accepted here so screenshot runs can also enable it.
+            "--debug-input" => {}
             other => return Err(format!("unsupported argument {other}")),
         }
         index += 1;

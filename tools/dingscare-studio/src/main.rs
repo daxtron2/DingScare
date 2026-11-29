@@ -144,7 +144,8 @@ fn main() {
         }
     };
 
-    if screenshot.is_none() && args.len() > 1 {
+    let debug_input = args.iter().any(|argument| argument == "--debug-input");
+    if screenshot.is_none() && args.len() > 1 && !debug_input {
         match run_cli(&args) {
             Ok(()) => return,
             Err(error) => {
@@ -169,6 +170,9 @@ fn main() {
     }
     if let Some(dialog) = screenshot.as_ref().and_then(|options| options.dialog) {
         app.set_initial_property("screenshotDialog", &dialog);
+    }
+    if debug_input {
+        app.set_initial_property("debugInput", &true);
     }
     app.load_qml(include_bytes!("Main.qml"));
     if let Some(options) = &screenshot {
