@@ -10,9 +10,9 @@ import dingscare_studio
 
 ApplicationWindow {
     id: app
-    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-    readonly property real availW: Screen.desktopAvailableWidth / dpr
-    readonly property real availH: Screen.desktopAvailableHeight / dpr
+    // desktopAvailable* is already in device-independent pixels; dividing by the ratio shrank the window twice on scaled displays.
+    readonly property real availW: Screen.desktopAvailableWidth
+    readonly property real availH: Screen.desktopAvailableHeight
     readonly property bool compact: availH < 820
     // Set from Rust before the component completes when --screenshot-size is used.
     property int screenshotWidth: 0
@@ -78,6 +78,25 @@ ApplicationWindow {
 
     onTabChanged: if (tab !== 1) studio.stop_preview()
     onClosing: studio.stop_preview()
+
+    property string searchQuery: ""
+    readonly property var scareRows: {
+        var rows = studio.scares.length ? studio.scares.split("\n") : []
+        var query = searchQuery.trim().toLowerCase()
+        if (query.length === 0)
+            return rows
+        return rows.filter(function (row) {
+            return row.toLowerCase().indexOf(query) !== -1
+        })
+    }
+
+    function previewUrl(path) {
+        return path.length ? "file:///" + path.replace(/\\/g, "/") : ""
+    }
+
+    function isGif(path) {
+        return /\.gif$/i.test(path)
+    }
 
     function localPaths(urls) {
         var paths = []
@@ -1070,13 +1089,15 @@ ApplicationWindow {
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             source: studio.sheetPath.length
-                                ? "file:///" + studio.sheetPath.replace(/\\/g, "/")
-                                : ""
+                                ? app.previewUrl(studio.sheetPath)
+                                : (app.isGif(flipbookMediaField.text)
+                                    ? app.previewUrl(flipbookMediaField.text)
+                                    : "")
                         }
                         Text {
                             anchors.centerIn: parent
                             visible: flipbookPreview.status !== Image.Ready
-                            text: "Awaiting sheet"
+                            text: studio.sheetPath.length ? "Awaiting sheet" : "Awaiting source"
                             color: app.cMuted
                             font.pixelSize: 12
                         }
@@ -1110,11 +1131,22 @@ ApplicationWindow {
                         font.bold: true
                     }
                     Text {
-                        text: studio.scares.length ? studio.scares.split("\n").length + " registered" : "none registered"
+                        text: {
+                            var total = studio.scares.length ? studio.scares.split("\n").length : 0
+                            if (app.searchQuery.length === 0)
+                                return total ? total + " registered" : "none registered"
+                            return app.scareRows.length + " of " + total
+                        }
                         color: app.cMuted
                         font.pixelSize: 12
                     }
                     Item { Layout.fillWidth: true }
+                    StudioField {
+                        Layout.preferredWidth: 220
+                        placeholderText: "Search scares"
+                        tip: "Filter by asset id, kind, or sound."
+                        onTextChanged: app.searchQuery = text
+                    }
                     StudioButton {
                         text: studio.busy ? "Reading…" : "Refresh"
                         tip: "Re-read DefaultPack.lua and the UserMedia pack."
@@ -1145,7 +1177,7 @@ ApplicationWindow {
                         id: scareList
                         anchors.fill: parent
                         anchors.margins: 6
-                        model: studio.scares.length ? studio.scares.split("\n") : []
+                        model: app.scareRows
                         spacing: 2
                         ScrollBar.vertical: StudioScrollBar { }
 
@@ -1256,7 +1288,9 @@ ApplicationWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: app.repoError
                                     ? "Cannot read the addon packs."
-                                    : (studio.busy ? "Reading packs…" : "No scares registered yet.")
+                                    : (studio.busy
+                                        ? "Reading packs…"
+                                        : (app.searchQuery.length ? "No scares match." : "No scares registered yet."))
                                 color: app.repoError ? app.cDanger : (studio.busy ? app.cMuted : app.cTextDim)
                                 font.pixelSize: 13
                             }
@@ -1273,7 +1307,7 @@ ApplicationWindow {
                             }
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                visible: !studio.busy && !app.repoError
+                                visible: !studio.busy && !app.repoError && app.searchQuery.length === 0
                                 text: "Create one on the Image or Flipbook tab."
                                 color: app.cMuted
                                 font.pixelSize: 12

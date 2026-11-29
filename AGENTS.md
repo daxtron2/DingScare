@@ -75,9 +75,20 @@ lua5.1 tests/run.lua
 
 The tests in `tests/test_logic.lua` are the specification for `Logic.lua`. They fail until task T-03 is done. Do not edit a test to make it pass. If a test contradicts `docs/DESIGN.md`, stop and report it.
 
-Lint with `luacheck .` using the repo's `.luacheckrc`.
+Lint with `luacheck .` using the repo's `.luacheckrc`. It excludes `tests/`, `.cache/`, and `tools/`, so the in-game model test addon is not part of this suite.
 
 In-game checks need the author. You cannot run the game client. When a task needs an in-game result, finish the code, list the exact steps from sections 8 and 10 of `docs/DESIGN.md`, and mark the task "awaiting in-game check".
+
+## Studio
+
+`tools/dingscare-studio` is the authoring tool. Build it with `tools/build-studio.ps1`, or run `tools/studio.cmd` when it is already built.
+
+- Audio preview plays a managed sound through `ffplay` from PATH. Without it the Preview buttons disable and the footer says why.
+- `silence.ogg` is generated on first use of the Edit dialog's Silent option. Treat it as a normal managed sound.
+- Asset ids are matched exactly, so a space makes a scare unreachable. The Studio rejects ids with spaces at creation and suggests the hyphenated form.
+- Width and height accept up to 2.0 screen fractions, mirroring `Config.MAX_SIZE` in the addon.
+- The Library search filters rows by asset id, kind, and sound. The count reads `n of m` while filtering.
+- The Audio dialog imports several files at once, and dropping several files on the list does the same.
 
 ## Definition of done for a task
 
@@ -102,6 +113,7 @@ In-game checks need the author. You cannot run the game client. When a task need
 - Never use desktop screenshots, window-region capture, or coordinate guessing; 4K display scaling makes them wrong.
 - Pass `-Size 900x700 -Scale 1.0` when a specific size matters, and `-Tab audio` to capture another tab. The shell script takes the same values as arguments.
 - Screenshots run in a fresh process. Set state with flags; clicks on the desktop window do nothing.
+- `-Tabs N`, `-Space`, and `-Click X,Y` inject focus and clicks before the grab, and `-Dialog edit` opens the Edit dialog. See `tools/dingscare-studio/SCREENSHOTS.md`.
 - Keep the offscreen default: it forces the software backend and real fonts. Use `-Desktop` only to check the normal window.
 - If the PNG is blank or content is missing, read `tools/dingscare-studio/SCREENSHOTS.md` before calling it a UI bug.
 - If the script fails, fix it or report it. Do not fall back to desktop capture.

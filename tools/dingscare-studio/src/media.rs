@@ -222,7 +222,7 @@ pub fn build_from_media(
     if !input.is_file() {
         return Err(format!("No file at {}", input.display()));
     }
-    validate_text("Asset id", asset_id)?;
+    core::validate_asset_id(asset_id)?;
     validate_text("Sound path", sound)?;
     if !(size.is_power_of_two() && size > 0 && size <= MAX_SHEET) {
         return Err("Frame size must be a power of two.".to_string());

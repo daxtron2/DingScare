@@ -366,6 +366,18 @@ fn validate_text(field: &str, value: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Asset ids are matched exactly against the packs, so a space makes a scare unreachable.
+pub(crate) fn validate_asset_id(value: &str) -> Result<(), String> {
+    validate_text("Asset id", value)?;
+    if value.chars().any(char::is_whitespace) {
+        return Err(format!(
+            "Asset id must not contain spaces. Use {} instead.",
+            value.replace(char::is_whitespace, "-")
+        ));
+    }
+    Ok(())
+}
+
 pub fn create_image(
     repo: &Repo,
     input: &Path,
@@ -373,7 +385,7 @@ pub fn create_image(
     duration: f64,
     sound: &str,
 ) -> Result<ImageReport, String> {
-    validate_text("Asset id", asset_id)?;
+    validate_asset_id(asset_id)?;
     validate_text("Sound path", sound)?;
     if !duration.is_finite() || !(0.1..=10.0).contains(&duration) {
         return Err("Duration must be between 0.1 and 10 seconds.".to_string());
@@ -1117,6 +1129,15 @@ mod tests {
         assert_eq!(list_scares(&pack, "user")[0].sound, sound);
         assert!(set_scare_sound(&repo, "missing", &sound).is_err());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rejects_asset_ids_with_spaces() {
+        assert!(validate_asset_id("custom.my-scare").is_ok());
+        assert!(validate_asset_id("custom.  ").is_err());
+        let error = validate_asset_id("custom.my scare").unwrap_err();
+        assert!(error.contains("spaces"), "{error}");
+        assert!(error.contains("custom.my-scare"), "{error}");
     }
 
     #[test]
