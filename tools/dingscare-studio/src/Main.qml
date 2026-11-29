@@ -21,26 +21,6 @@ ApplicationWindow {
     property int screenshotTab: -1
     // Set from Rust by --screenshot-dialog; -1 opens no dialog.
     property int screenshotDialog: -1
-    // Set by --debug-input: the footer reports the last pointer event the window saw.
-    property bool debugInput: false
-    property string lastHover: "-"
-    property string lastClick: "-"
-
-    Item {
-        id: inputProbe
-        anchors.fill: parent
-        z: -1
-        HoverHandler {
-            onPointChanged: app.lastHover =
-                Math.round(point.position.x) + "," + Math.round(point.position.y)
-        }
-        TapHandler {
-            onTapped: (eventPoint) => {
-                app.lastClick =
-                    Math.round(eventPoint.position.x) + "," + Math.round(eventPoint.position.y)
-            }
-        }
-    }
     width: screenshotWidth > 0 ? screenshotWidth : Math.max(320, Math.min(1120, availW - 32))
     height: screenshotHeight > 0 ? screenshotHeight : Math.max(240, Math.min(860, availH - 70))
     minimumWidth: screenshotWidth > 0 ? Math.min(860, screenshotWidth) : 860
@@ -1504,13 +1484,6 @@ ApplicationWindow {
                 font.pixelSize: 12
                 elide: Text.ElideRight
                 Layout.fillWidth: true
-            }
-            Text {
-                visible: app.debugInput
-                text: "hover " + app.lastHover + "   click " + app.lastClick
-                color: app.cMuted
-                font.family: "Consolas"
-                font.pixelSize: 12
             }
             Text {
                 text: "Rust · Qt Bridge"
