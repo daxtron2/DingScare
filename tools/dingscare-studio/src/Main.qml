@@ -1206,16 +1206,17 @@ ApplicationWindow {
                                     }
                                 }
                                 Rectangle {
+                                    visible: scareRow.parts[2] === "built-in"
                                     Layout.preferredWidth: 82
                                     Layout.preferredHeight: 22
                                     radius: 4
                                     color: "transparent"
                                     border.width: 1
-                                    border.color: scareRow.parts[2] === "built-in" ? app.cAccent : app.cLineStrong
+                                    border.color: app.cAccent
                                     Text {
                                         anchors.centerIn: parent
-                                        text: scareRow.parts[2] === "built-in" ? "BUILT-IN" : "USER"
-                                        color: scareRow.parts[2] === "built-in" ? app.cAccent : app.cMuted
+                                        text: "BUILT-IN"
+                                        color: app.cAccent
                                         font.pixelSize: 12
                                         font.letterSpacing: 1
                                     }
