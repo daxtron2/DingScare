@@ -31,6 +31,9 @@ pub struct Backend {
     sheet_path: String,
     repo_root: String,
     version: String,
+    previewing: String,
+    can_preview: bool,
+    preview_child: Option<std::process::Child>,
 }
 
 impl Default for Backend {
@@ -44,6 +47,9 @@ impl Default for Backend {
             sheet_path: String::new(),
             repo_root: String::new(),
             version: String::new(),
+            previewing: String::new(),
+            can_preview: true,
+            preview_child: None,
         }
     }
 }
@@ -151,6 +157,15 @@ impl Backend {
     }
 }
 
+impl Drop for Backend {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.preview_child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
 #[qobject(Singleton)]
 impl Backend {
     qproperty!("log", Member = log, Notify = log_changed);
@@ -165,6 +180,8 @@ impl Backend {
     );
     qproperty!("repoRoot", Member = repo_root, Notify = repo_root_changed);
     qproperty!("version", Member = version, Notify = version_changed);
+    qproperty!("previewing", Member = previewing, Notify = previewing_changed);
+    qproperty!("canPreview", Member = can_preview, Notify = can_preview_changed);
 
     #[qsignal]
     fn log_changed(&mut self);
@@ -189,6 +206,12 @@ impl Backend {
 
     #[qsignal]
     fn version_changed(&mut self);
+
+    #[qsignal]
+    fn previewing_changed(&mut self);
+
+    #[qsignal]
+    fn can_preview_changed(&mut self);
 
     #[qslot]
     fn refresh(&mut self) {
@@ -526,6 +549,97 @@ impl Backend {
                 sheet: None,
             })
         });
+    }
+
+    #[qslot]
+    fn preview_sound(&mut self, name: &String) {
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        if self.previewing == name {
+            self.stop_preview();
+            return;
+        }
+        self.stop_preview();
+        let repo = match Repo::discover() {
+            Ok(repo) => repo,
+            Err(error) => {
+                self.status = error;
+                self.status_changed();
+                return;
+            }
+        };
+        let file = repo.sound_dir().join(&name);
+        if !file.is_file() {
+            self.status = format!("{name} is not in the sounds folder.");
+            self.status_changed();
+            return;
+        }
+        let mut command = std::process::Command::new("ffplay");
+        command
+            .args(["-nodisp", "-autoexit", "-loglevel", "quiet", "-volume", "100"])
+            .arg(&file)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000);
+        }
+        match command.spawn() {
+            Ok(child) => {
+                self.preview_child = Some(child);
+                self.previewing = name.clone();
+                if !self.can_preview {
+                    self.can_preview = true;
+                    self.can_preview_changed();
+                }
+                self.previewing_changed();
+                self.status = format!("Playing {name}.");
+                self.status_changed();
+            }
+            Err(_) => {
+                self.can_preview = false;
+                self.can_preview_changed();
+                self.status = "Audio preview needs ffplay on PATH.".to_string();
+                self.status_changed();
+            }
+        }
+    }
+
+    #[qslot]
+    fn stop_preview(&mut self) {
+        if let Some(mut child) = self.preview_child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        if !self.previewing.is_empty() {
+            self.previewing.clear();
+            self.previewing_changed();
+            if self.status.starts_with("Playing ") {
+                self.status = "Preview stopped.".to_string();
+                self.status_changed();
+            }
+        }
+    }
+
+    #[qslot]
+    fn poll_preview(&mut self) {
+        let finished = match self.preview_child.as_mut() {
+            Some(child) => matches!(child.try_wait(), Ok(Some(_))),
+            None => false,
+        };
+        if finished {
+            self.preview_child = None;
+            self.previewing.clear();
+            self.previewing_changed();
+            if self.status.starts_with("Playing ") {
+                self.status = "Ready.".to_string();
+                self.status_changed();
+            }
+        }
     }
 
     #[qslot]

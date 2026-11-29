@@ -68,6 +68,16 @@ ApplicationWindow {
             openEditDialogForScreenshot()
     }
 
+    // Follows the preview process so a finished sound returns its row to "Preview".
+    Timer {
+        interval: 300
+        repeat: true
+        running: studio.previewing.length > 0
+        onTriggered: studio.poll_preview()
+    }
+
+    onTabChanged: if (tab !== 1) studio.stop_preview()
+
     function localPath(url) {
         var value = url.toString()
         if (value.indexOf("file:///") === 0) value = value.substring(8)
@@ -815,6 +825,16 @@ ApplicationWindow {
 
                             HoverHandler { id: soundHover }
 
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                width: 2
+                                radius: 1
+                                color: app.cAccent
+                                opacity: studio.previewing === soundRow.parts[0] ? 1 : 0
+                            }
+
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 12
@@ -834,6 +854,12 @@ ApplicationWindow {
                                     font.pixelSize: 12
                                     elide: Text.ElideMiddle
                                     Layout.maximumWidth: 300
+                                }
+                                StudioButton {
+                                    text: studio.previewing === soundRow.parts[0] ? "Stop" : "Preview"
+                                    enabled: !studio.busy && studio.canPreview
+                                    tip: "Play this sound with ffplay from PATH."
+                                    onClicked: studio.preview_sound(soundRow.parts[0])
                                 }
                                 StudioButton {
                                     text: studio.busy ? "Removing…" : "Remove"
