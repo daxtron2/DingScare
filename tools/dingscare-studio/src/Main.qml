@@ -424,6 +424,26 @@ ApplicationWindow {
         }
     }
 
+    component StudioScrollBar: ScrollBar {
+        id: control
+        policy: ScrollBar.AsNeeded
+        width: 8
+        padding: 1
+        background: Rectangle {
+            implicitWidth: 6
+            radius: 3
+            color: app.cSurface2
+            opacity: 0.7
+        }
+        contentItem: Rectangle {
+            implicitWidth: 6
+            radius: 3
+            color: control.pressed
+                ? app.cTextDim
+                : (control.hovered ? app.cMuted : app.cLineStrong)
+        }
+    }
+
     Rectangle {
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -669,6 +689,8 @@ ApplicationWindow {
                             font.pixelSize: 12
                         }
 
+                        Item { Layout.fillHeight: true }
+
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 12
@@ -693,15 +715,12 @@ ApplicationWindow {
                                 )
                             }
                         }
-
-                        Item { Layout.fillHeight: true }
                     }
 
                     Rectangle {
                         Layout.preferredWidth: 300
                         Layout.minimumWidth: 240
                         Layout.fillHeight: true
-                        Layout.maximumHeight: 320
                         Layout.alignment: Qt.AlignVCenter
                         radius: 10
                         color: app.cSurface2
@@ -783,7 +802,7 @@ ApplicationWindow {
                         anchors.margins: 6
                         model: app.soundOptions
                         spacing: 2
-                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                        ScrollBar.vertical: StudioScrollBar { }
 
                         delegate: Rectangle {
                             id: soundRow
@@ -972,6 +991,8 @@ ApplicationWindow {
                             font.pixelSize: 12
                         }
 
+                        Item { Layout.fillHeight: true }
+
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 12
@@ -996,15 +1017,12 @@ ApplicationWindow {
                                 )
                             }
                         }
-
-                        Item { Layout.fillHeight: true }
                     }
 
                     Rectangle {
                         Layout.preferredWidth: 300
                         Layout.minimumWidth: 240
                         Layout.fillHeight: true
-                        Layout.maximumHeight: 320
                         Layout.alignment: Qt.AlignVCenter
                         radius: 10
                         color: app.cSurface2
@@ -1095,7 +1113,7 @@ ApplicationWindow {
                         anchors.margins: 6
                         model: studio.scares.length ? studio.scares.split("\n") : []
                         spacing: 2
-                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                        ScrollBar.vertical: StudioScrollBar { }
 
                         delegate: Rectangle {
                             id: scareRow
@@ -1433,6 +1451,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
+                ScrollBar.vertical: StudioScrollBar { }
 
                 TextArea {
                     id: logArea
