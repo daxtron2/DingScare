@@ -79,6 +79,8 @@ ApplicationWindow {
     onTabChanged: if (tab !== 1) studio.stop_preview()
     onClosing: studio.stop_preview()
 
+    // The sheet belongs to the source it was built from; a different file previews itself.
+    property string sheetSource: ""
     property string searchQuery: ""
     readonly property var scareRows: {
         var rows = studio.scares.length ? studio.scares.split("\n") : []
@@ -1061,13 +1063,16 @@ ApplicationWindow {
                                 primary: true
                                 implicitWidth: 160
                                 tip: "Build the sheet, rewrite the UserMedia pack, and optionally deploy."
-                                onClicked: studio.build(
-                                    flipbookMediaField.text,
-                                    flipbookIdField.text,
-                                    parseInt(flipbookSizeBox.currentText),
-                                    app.soundPath(flipbookSoundBox),
-                                    flipbookAutoDeploy.checked
-                                )
+                                onClicked: {
+                                    app.sheetSource = flipbookMediaField.text
+                                    studio.build(
+                                        flipbookMediaField.text,
+                                        flipbookIdField.text,
+                                        parseInt(flipbookSizeBox.currentText),
+                                        app.soundPath(flipbookSoundBox),
+                                        flipbookAutoDeploy.checked
+                                    )
+                                }
                             }
                         }
                     }
@@ -1088,7 +1093,9 @@ ApplicationWindow {
                             anchors.margins: 10
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
-                            source: studio.sheetPath.length
+                            readonly property bool showsSheet: studio.sheetPath.length > 0
+                                && flipbookMediaField.text === app.sheetSource
+                            source: showsSheet
                                 ? app.previewUrl(studio.sheetPath)
                                 : (app.isGif(flipbookMediaField.text)
                                     ? app.previewUrl(flipbookMediaField.text)
@@ -1097,7 +1104,7 @@ ApplicationWindow {
                         Text {
                             anchors.centerIn: parent
                             visible: flipbookPreview.status !== Image.Ready
-                            text: studio.sheetPath.length ? "Awaiting sheet" : "Awaiting source"
+                            text: flipbookPreview.showsSheet ? "Awaiting sheet" : "Awaiting source"
                             color: app.cMuted
                             font.pixelSize: 12
                         }
