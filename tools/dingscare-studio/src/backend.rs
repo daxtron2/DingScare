@@ -334,28 +334,49 @@ impl Backend {
         });
     }
 
+    /// Takes one path per line so a multi-file picker or a multi-file drop can hand over a batch.
     #[qslot]
-    fn import_sound(&mut self, path: &String) {
-        let path = path.trim().to_string();
-        if path.is_empty() {
-            self.append_log("Pick an OGG or MP3 first.");
+    fn import_sounds(&mut self, paths: &String) {
+        let list: Vec<String> = paths
+            .lines()
+            .map(|line| line.trim().to_string())
+            .filter(|line| !line.is_empty())
+            .collect();
+        if list.is_empty() {
+            self.append_log("Pick one or more OGG or MP3 files first.");
             return;
         }
-        self.start_job("Importing sound", move || {
+        self.start_job("Importing sounds", move || {
             let repo = Repo::discover()?;
-            let imported = core::import_sound(&repo, std::path::Path::new(&path))?;
-            let name = imported
-                .file_name()
-                .and_then(|value| value.to_str())
-                .unwrap_or("sound");
+            let mut log = String::new();
+            let mut imported: Vec<String> = Vec::new();
+            let mut skipped = 0;
+            for path in &list {
+                match core::import_sound(&repo, std::path::Path::new(path)) {
+                    Ok(file) => {
+                        let name = file
+                            .file_name()
+                            .and_then(|value| value.to_str())
+                            .unwrap_or("sound")
+                            .to_string();
+                        log.push_str(&format!("Imported: {name}\n"));
+                        imported.push(name);
+                    }
+                    Err(error) => {
+                        skipped += 1;
+                        log.push_str(&format!("Skipped:  {path}\n          {error}\n"));
+                    }
+                }
+            }
+            log.push_str(&format!("Folder:   {}\n", repo.sound_dir().display()));
+            let status = match (imported.len(), skipped) {
+                (1, 0) => format!("Imported {}.", imported[0]),
+                (count, 0) => format!("Imported {count} sounds."),
+                (count, skipped) => format!("Imported {count}, skipped {skipped}."),
+            };
             Ok(Done {
-                log: format!(
-                    "Imported: {}\nSounds:   {}\nPath:     {}",
-                    imported.display(),
-                    repo.sound_dir().display(),
-                    core::sound_game_path(name)
-                ),
-                status: format!("Imported {name}."),
+                log,
+                status,
                 sheet: None,
             })
         });

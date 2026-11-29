@@ -79,6 +79,13 @@ ApplicationWindow {
     onTabChanged: if (tab !== 1) studio.stop_preview()
     onClosing: studio.stop_preview()
 
+    function localPaths(urls) {
+        var paths = []
+        for (var index = 0; index < urls.length; index++)
+            paths.push(localPath(urls[index]))
+        return paths.join("\n")
+    }
+
     function localPath(url) {
         var value = url.toString()
         if (value.indexOf("file:///") === 0) value = value.substring(8)
@@ -791,9 +798,9 @@ ApplicationWindow {
                     }
                     Item { Layout.fillWidth: true }
                     StudioButton {
-                        text: "Import audio"
+                        text: studio.busy ? "Working…" : "Import audio"
                         primary: true
-                        tip: "Copy an OGG or MP3 into DingScare_UserMedia/media/sounds."
+                        tip: "Copy one or more OGG or MP3 files into DingScare_UserMedia/media/sounds."
                         onClicked: audioDialog.open()
                     }
                 }
@@ -908,7 +915,7 @@ ApplicationWindow {
                     DropArea {
                         anchors.fill: parent
                         onDropped: (drop) => {
-                            if (drop.urls.length > 0) studio.import_sound(app.localPath(drop.urls[0]))
+                            if (drop.urls.length > 0) studio.import_sounds(app.localPaths(drop.urls))
                         }
                     }
                 }
@@ -1555,9 +1562,10 @@ ApplicationWindow {
 
     FileDialog {
         id: audioDialog
-        title: "Import a sound"
+        title: "Import sounds"
+        fileMode: FileDialog.OpenFiles
         nameFilters: ["Audio (*.ogg *.mp3)", "All files (*)"]
-        onAccepted: studio.import_sound(app.localPath(selectedFile))
+        onAccepted: studio.import_sounds(app.localPaths(selectedFiles))
     }
 
     Dialog {
