@@ -34,6 +34,51 @@ pub struct Backend {
     previewing: String,
     can_preview: bool,
     preview_child: Option<std::process::Child>,
+    silence_path: String,
+    can_silence: bool,
+}
+
+/// A silent clip the addon accepts, written on first use so a scare can hold "no audible sound".
+const SILENCE_SOUND: &str = "silence.ogg";
+
+fn write_silence(file: &std::path::Path) -> Result<(), String> {
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|error| format!("create {}: {error}", parent.display()))?;
+    }
+    let mut command = std::process::Command::new("ffmpeg");
+    command
+        .args([
+            "-y",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=44100:cl=mono",
+            "-t",
+            "1",
+            "-c:a",
+            "libvorbis",
+            "-q:a",
+            "0",
+        ])
+        .arg(file)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let output = command
+        .output()
+        .map_err(|_| "Silence needs ffmpeg on PATH.".to_string())?;
+    if !output.status.success() {
+        return Err("ffmpeg could not write silence.ogg.".to_string());
+    }
+    Ok(())
 }
 
 impl Default for Backend {
@@ -50,6 +95,8 @@ impl Default for Backend {
             previewing: String::new(),
             can_preview: true,
             preview_child: None,
+            silence_path: String::new(),
+            can_silence: true,
         }
     }
 }
@@ -182,6 +229,8 @@ impl Backend {
     qproperty!("version", Member = version, Notify = version_changed);
     qproperty!("previewing", Member = previewing, Notify = previewing_changed);
     qproperty!("canPreview", Member = can_preview, Notify = can_preview_changed);
+    qproperty!("silencePath", Member = silence_path, Notify = silence_path_changed);
+    qproperty!("canSilence", Member = can_silence, Notify = can_silence_changed);
 
     #[qsignal]
     fn log_changed(&mut self);
@@ -212,6 +261,12 @@ impl Backend {
 
     #[qsignal]
     fn can_preview_changed(&mut self);
+
+    #[qsignal]
+    fn silence_path_changed(&mut self);
+
+    #[qsignal]
+    fn can_silence_changed(&mut self);
 
     #[qslot]
     fn refresh(&mut self) {
@@ -549,6 +604,44 @@ impl Backend {
                 sheet: None,
             })
         });
+    }
+
+    #[qslot]
+    fn ensure_silence(&mut self) {
+        let repo = match Repo::discover() {
+            Ok(repo) => repo,
+            Err(error) => {
+                self.status = error;
+                self.status_changed();
+                return;
+            }
+        };
+        let file = repo.sound_dir().join(SILENCE_SOUND);
+        let mut created = false;
+        if !file.is_file() {
+            if let Err(error) = write_silence(&file) {
+                self.can_silence = false;
+                self.can_silence_changed();
+                self.status = error;
+                self.status_changed();
+                return;
+            }
+            created = true;
+        }
+        let game_path = core::sound_game_path(SILENCE_SOUND);
+        if self.silence_path != game_path {
+            self.silence_path = game_path;
+            self.silence_path_changed();
+        }
+        if !self.can_silence {
+            self.can_silence = true;
+            self.can_silence_changed();
+        }
+        if created {
+            self.status = format!("Wrote {SILENCE_SOUND} into the sounds folder.");
+            self.status_changed();
+            self.refresh_state();
+        }
     }
 
     #[qslot]

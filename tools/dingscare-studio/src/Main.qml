@@ -1570,7 +1570,8 @@ ApplicationWindow {
         anchors.centerIn: Overlay.overlay
         onOpened: {
             editSoundBox.currentIndex = app.soundIndex(editDialog.soundPath)
-            editNoSound.checked = editDialog.soundPath.length === 0
+            editSilent.checked = editDialog.soundPath.length > 0
+                && editDialog.soundPath === studio.silencePath
         }
         background: Rectangle {
             color: app.cSurface
@@ -1623,19 +1624,27 @@ ApplicationWindow {
                     autoSelect: false
                     assignedPath: editDialog.soundPath
                     unassignedText: app.soundLabel(editDialog.soundPath)
-                    enabled: count > 0 && !app.studio.busy && !editNoSound.checked
+                    enabled: count > 0 && !app.studio.busy && !editSilent.checked
                     tip: "A managed sound from the Audio tab."
                 }
                 StudioCheck {
-                    id: editNoSound
-                    text: "No sound"
-                    tip: "Save this scare without a sound. Assign one before deploying."
+                    id: editSilent
+                    text: "Silent"
+                    enabled: studio.canSilence
+                    tip: "Assign silence.ogg, a 1 second silent clip. The addon still sees a sound."
+                    onToggled: {
+                        if (checked) {
+                            studio.ensure_silence()
+                        } else {
+                            editSoundBox.currentIndex = app.soundIndex(editDialog.soundPath)
+                        }
+                    }
                 }
             }
             Text {
-                visible: editNoSound.checked
-                text: "The addon rejects a scare with no sound until you assign one."
-                color: app.cWarn
+                visible: editSilent.checked
+                text: "Assigns silence.ogg, written into the sounds folder on first use."
+                color: app.cMuted
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
@@ -1725,7 +1734,7 @@ ApplicationWindow {
         }
         onAccepted: studio.save_scare(
             editDialog.target,
-            editNoSound.checked ? "" : (app.soundPath(editSoundBox) || editDialog.soundPath),
+            editSilent.checked ? studio.silencePath : (app.soundPath(editSoundBox) || editDialog.soundPath),
             editDurationField.text,
             editXField.text,
             editYField.text,

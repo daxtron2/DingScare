@@ -534,7 +534,10 @@ pub fn update_scare(repo: &Repo, id: &str, edit: &ScareEdit) -> Result<PathBuf, 
     if id.is_empty() {
         return Err("Asset id is empty.".to_string());
     }
-    if !sound.is_empty() && (sound.contains('\n') || sound.contains('\r')) {
+    if sound.is_empty() {
+        return Err("Sound path is empty.".to_string());
+    }
+    if sound.contains('\n') || sound.contains('\r') {
         return Err("Sound path must stay on one line.".to_string());
     }
     if let Some(Some(duration)) = edit.duration {
@@ -557,12 +560,7 @@ pub fn update_scare(repo: &Repo, id: &str, edit: &ScareEdit) -> Result<PathBuf, 
         if find_block_bounds(&lines, id).is_none() {
             continue;
         }
-        let sound_change = if sound.is_empty() {
-            Some(None)
-        } else {
-            Some(Some(lua_string(sound)))
-        };
-        set_block_field(&mut lines, id, "sound", sound_change)?;
+        set_block_field(&mut lines, id, "sound", Some(Some(lua_string(sound))))?;
         let change = |value: Option<Option<f64>>| {
             value.map(|value| value.map(|value| format!("{value:.3}")))
         };
@@ -1165,17 +1163,6 @@ mod tests {
             assert!(!text.contains(field), "{field} was not cleared");
         }
 
-        let drop_sound = ScareEdit {
-            sound: String::new(),
-            duration: None,
-            x: None,
-            y: None,
-            width: None,
-            height: None,
-        };
-        update_scare(&repo, "custom.face", &drop_sound).unwrap();
-        let text = fs::read_to_string(&pack).unwrap();
-        assert!(!text.contains("sound ="), "sound was not cleared");
         let _ = fs::remove_dir_all(&dir);
     }
 
