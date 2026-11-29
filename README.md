@@ -8,13 +8,13 @@ A random jump scare on every level-up in World of Warcraft: Forever (patch 1.60.
 
 - **Fires on every level-up.** Open world, dungeons, battlegrounds and mid-fight all play it. The scare lands with the ding.
 - **Image and sound together.** A full-screen image appears with its own sound, picked at random from the installed scares.
-- **Packs come separately.** `DingScare_UserMedia` carries the images, flipbooks and sounds most players use. Copy that folder under a new name and you get a second pack that addon updates leave alone.
+- **Packs come separately.** `DingScare_UserMedia` carries the images, flipbooks and sounds most players use. Copy that folder to make a second pack. Rename the folder and `DingScare_UserMedia.toc` to the same new name, then edit `Assets.lua` so each id stays unique and each media path names the new folder. Addon updates leave your copy alone.
 - **Moved and resized in game.** Each scare has its own position, size, duration, fade and shake. Drag it into place and drag a corner to resize it.
 - **Flipbooks.** Several frames play in sequence, which turns a short clip into a scare.
 
 ## Installation
 
-1. Download `DingScare-<version>.zip` and `DingScare_UserMedia-<version>.zip`.
+1. Download `DingScare-<version>.zip` from the CurseForge page and `DingScare_UserMedia-<version>.zip` from the [releases page](https://github.com/daxtron2/DingScare/releases).
 2. Open your World of Warcraft folder, then `Interface/AddOns`.
 3. Extract both zips there. You end up with `Interface/AddOns/DingScare` and `Interface/AddOns/DingScare_UserMedia`.
 4. Start the game and tick both entries in the AddOns list.
