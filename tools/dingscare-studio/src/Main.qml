@@ -77,6 +77,7 @@ ApplicationWindow {
     }
 
     onTabChanged: if (tab !== 1) studio.stop_preview()
+    onClosing: studio.stop_preview()
 
     function localPath(url) {
         var value = url.toString()
@@ -1567,7 +1568,10 @@ ApplicationWindow {
         modal: true
         title: "Edit scare"
         anchors.centerIn: Overlay.overlay
-        onOpened: editSoundBox.currentIndex = app.soundIndex(editDialog.soundPath)
+        onOpened: {
+            editSoundBox.currentIndex = app.soundIndex(editDialog.soundPath)
+            editNoSound.checked = editDialog.soundPath.length === 0
+        }
         background: Rectangle {
             color: app.cSurface
             radius: 10
@@ -1610,13 +1614,31 @@ ApplicationWindow {
                 color: app.cMuted
                 font.pixelSize: 12
             }
-            SoundCombo {
-                id: editSoundBox
+            RowLayout {
                 Layout.fillWidth: true
-                autoSelect: false
-                assignedPath: editDialog.soundPath
-                unassignedText: app.soundLabel(editDialog.soundPath)
-                tip: "A managed sound from the Audio tab."
+                spacing: 10
+                SoundCombo {
+                    id: editSoundBox
+                    Layout.fillWidth: true
+                    autoSelect: false
+                    assignedPath: editDialog.soundPath
+                    unassignedText: app.soundLabel(editDialog.soundPath)
+                    enabled: count > 0 && !app.studio.busy && !editNoSound.checked
+                    tip: "A managed sound from the Audio tab."
+                }
+                StudioCheck {
+                    id: editNoSound
+                    text: "No sound"
+                    tip: "Save this scare without a sound. Assign one before deploying."
+                }
+            }
+            Text {
+                visible: editNoSound.checked
+                text: "The addon rejects a scare with no sound until you assign one."
+                color: app.cWarn
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
             }
             Text {
                 text: "Duration (seconds; blank uses the default)"
@@ -1703,7 +1725,7 @@ ApplicationWindow {
         }
         onAccepted: studio.save_scare(
             editDialog.target,
-            app.soundPath(editSoundBox) || editDialog.soundPath,
+            editNoSound.checked ? "" : (app.soundPath(editSoundBox) || editDialog.soundPath),
             editDurationField.text,
             editXField.text,
             editYField.text,
