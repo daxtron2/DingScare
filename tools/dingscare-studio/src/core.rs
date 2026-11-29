@@ -519,10 +519,13 @@ fn validate_unit(label: &str, value: Option<f64>) -> Result<(), String> {
     Ok(())
 }
 
+/// Mirrors Config.MAX_SIZE in the addon: a scare may cover twice a screen axis.
+const MAX_SIZE: f64 = 2.0;
+
 fn validate_size(label: &str, value: Option<f64>) -> Result<(), String> {
     if let Some(value) = value {
-        if !value.is_finite() || !(0.0 < value && value <= 1.0) {
-            return Err(format!("{label} must be above 0 and at most 1."));
+        if !value.is_finite() || !(0.0 < value && value <= MAX_SIZE) {
+            return Err(format!("{label} must be above 0 and at most {MAX_SIZE}."));
         }
     }
     Ok(())
@@ -1114,6 +1117,14 @@ mod tests {
         assert_eq!(list_scares(&pack, "user")[0].sound, sound);
         assert!(set_scare_sound(&repo, "missing", &sound).is_err());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn accepts_sizes_up_to_the_addon_limit() {
+        assert!(validate_size("width", Some(1.5)).is_ok());
+        assert!(validate_size("height", Some(2.0)).is_ok());
+        assert!(validate_size("width", Some(2.5)).is_err());
+        assert!(validate_size("height", Some(0.0)).is_err());
     }
 
     #[test]
