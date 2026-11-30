@@ -2,13 +2,13 @@
 
 # DingScare
 
-A random jump scare on every level-up in World of Warcraft: Forever (patch 1.60.1). Scares are loaded from separate media pack addons, and the default pack is `DingScare_UserMedia`.
+A random jump scare on every level-up in World of Warcraft: Forever (patch 1.60.1). DingScare requires a media pack addon, such as the default `DingScare_UserMedia`.
 
 ## Features
 
-- **Fires on every level-up.** Open world, dungeons, battlegrounds and mid-fight all play it.
-- **Image and sound together.** A full-screen image by default, picked at random with its own sound from the installed scares.
-- **Moved and resized in game.** Each scare has its own position, size, duration, fade and shake. Run `/dingscare`, drag a scare into place and drag a corner to resize it.
+- **Fires on every level-up.** Works in the open world, dungeons, battlegrounds, and combat.
+- **Image and sound together.** Plays a random image and its paired sound, full-screen by default.
+- **Moved and resized in game.** Each scare has its own position, size, duration, fade and shake. Run `/dingscare`, drag a scare into place and drag a corner to resize it. Duration sets one pass of the image. Passes multiplies it.
 - **Flipbooks.** Several frames play in sequence.
 
 ## Installation
@@ -23,8 +23,6 @@ Updating DingScare does not overwrite `DingScare_UserMedia`, so your scares and 
 ## Customising scares
 
 For your own scares, download `DingScareStudio-<version>.zip` from the releases page and run `DingScareStudio.exe`. The Image, Audio and Flipbook tabs import media into `DingScare_UserMedia/media`. The Library tab changes a scare's sound, duration and default placement. Copy the updated `DingScare_UserMedia` folder back into `Interface/AddOns` and use `/reload` in game.
-
-Type `/dingscare` in chat to open the editor. It lists every registered scare. Select one, drag it to move it, then drag a corner handle to resize it, or click a value to type it in. Duration sets one pass of the image. Passes multiplies it.
 
 A pack is a second addon that registers scares with DingScare. Copy `DingScare_UserMedia`, rename the folder and `DingScare_UserMedia.toc` to the same new name, then edit `Assets.lua` so each id stays unique and each media path points to the new folder.
 
