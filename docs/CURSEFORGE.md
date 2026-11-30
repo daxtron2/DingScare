@@ -1,3 +1,5 @@
+![DingScare](https://raw.githubusercontent.com/daxtron2/DingScare/main/logo.png)
+
 # DingScare
 
 A random jump scare on every level-up in World of Warcraft: Forever (patch 1.60.1). DingScare requires a media pack addon, such as the default `DingScare_UserMedia`.

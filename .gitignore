@@ -44,11 +44,12 @@ Thumbs.db
 .cache/
 WATCHDOG.yml
 
-# No media or binary assets in git.
+# No media or binary assets in git, with the project logo as the single exception.
 # Keep the empty media folders represented by .gitkeep.
 **/media/*
 !**/media/.gitkeep
 *.png
+!logo.png
 *.jpg
 *.jpeg
 *.gif
