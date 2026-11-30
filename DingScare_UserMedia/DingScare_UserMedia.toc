@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: DingScare User Media
-## Version: 0.0.1
+## Version: 1.0.0
 ## Notes: Your own DingScare assets. DingScare updates never touch this folder.
 ## Author: Daxtron2
 ## Dependencies: DingScare
