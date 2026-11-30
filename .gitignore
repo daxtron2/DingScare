@@ -39,6 +39,7 @@ venv/
 # Local tool and OS state
 .DS_Store
 Thumbs.db
+*.lnk
 .omp/
 .cache/
 WATCHDOG.yml
