@@ -9,7 +9,22 @@ if (-not (Test-Path (Join-Path $qt "bin\qmake.exe"))) {
 $env:PATH = "$qt\bin;" + $env:PATH
 $env:QMAKE = Join-Path $qt "bin\qmake.exe"
 
-cargo build --release --manifest-path (Join-Path $PSScriptRoot "dingscare-studio\Cargo.toml")
+# Render assets/DingScareStudio.ico from the repo-root logo.png; build.rs embeds it.
+$studio = Join-Path $PSScriptRoot "dingscare-studio"
+$logo = Join-Path (Split-Path $PSScriptRoot -Parent) "logo.png"
+$icon = Join-Path $studio "assets\DingScareStudio.ico"
+if (Test-Path $logo) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $icon) | Out-Null
+    $python = (Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if (-not $python) { throw "python3 is needed to render $icon from logo.png" }
+    & $python -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])" $logo $icon
+    if ($LASTEXITCODE -ne 0) { throw "Pillow is needed to render $icon from logo.png" }
+    Write-Host "Icon: $icon"
+} else {
+    Write-Warning "logo.png not found at $logo; the exe builds without an icon"
+}
+
+cargo build --release --manifest-path (Join-Path $studio "Cargo.toml")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $exe = Join-Path $PSScriptRoot "dingscare-studio\target\release\dingscare_studio.exe"
 & (Join-Path $qt "bin\windeployqt.exe") --release --no-translations --qmldir (Join-Path $PSScriptRoot "dingscare-studio\src") $exe

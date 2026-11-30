@@ -8,7 +8,7 @@ A random jump scare on every level-up in World of Warcraft: Forever (patch 1.60.
 
 - **Fires on every level-up.** Works in the open world, dungeons, battlegrounds, and combat.
 - **Image and sound together.** Plays a random image and its paired sound, full-screen by default.
-- **Moved and resized in game.** Each scare has its own position, size, duration, fade and shake. Run `/dingscare`, drag a scare into place and drag a corner to resize it. Duration sets one pass of the image. Passes multiplies it.
+- **Moved and resized in game.** Each scare has its own position, size, duration, fade and shake. Run `/dingscare`, drag a scare into place and drag a corner to resize it. Duration sets one pass of the image. The Passes setting multiplies it.
 - **Flipbooks.** Several frames play in sequence.
 
 ## Installation

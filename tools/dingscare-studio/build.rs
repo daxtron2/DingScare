@@ -85,4 +85,84 @@ fn main() {
             std::fs::copy(&source, &target).ok();
         }
     }
+
+    embed_icon();
+}
+
+/// Finds rc.exe: RC first, then the Windows SDK, then the Visual Studio toolset.
+fn find_rc() -> Option<PathBuf> {
+    if let Some(value) = std::env::var_os("RC") {
+        let path = PathBuf::from(value);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    let mut sdk: Vec<PathBuf> = std::fs::read_dir("C:/Program Files (x86)/Windows Kits/10/bin")
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.path().join("x64/rc.exe"))
+                .filter(|path| path.is_file())
+                .collect()
+        })
+        .unwrap_or_default();
+    sdk.sort();
+    if let Some(found) = sdk.pop() {
+        return Some(found);
+    }
+    let mut toolsets: Vec<PathBuf> = std::fs::read_dir("C:/Program Files/Microsoft Visual Studio/2022")
+        .map(|entries| {
+            entries
+                .flatten()
+                .flat_map(|edition| {
+                    std::fs::read_dir(edition.path().join("VC/Tools/MSVC"))
+                        .map(|versions| {
+                            versions
+                                .flatten()
+                                .map(|version| {
+                                    version.path().join("bin/Hostx64/x64/rc.exe")
+                                })
+                                .filter(|path| path.is_file())
+                                .collect::<Vec<PathBuf>>()
+                        })
+                        .unwrap_or_default()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    toolsets.sort();
+    toolsets.pop()
+}
+
+/// Embeds assets/DingScareStudio.ico, which tools/build-studio.ps1 renders from logo.png.
+fn embed_icon() {
+    println!("cargo:rerun-if-env-changed=RC");
+    let icon = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"))
+        .join("assets/DingScareStudio.ico");
+    println!("cargo:rerun-if-changed={}", icon.display());
+    if !icon.is_file() {
+        println!(
+            "cargo:warning={} is missing; the exe gets no icon (run tools/build-studio.ps1)",
+            icon.display()
+        );
+        return;
+    }
+    let Some(rc) = find_rc() else {
+        println!("cargo:warning=rc.exe not found; the exe gets no icon");
+        return;
+    };
+    let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
+    let script = out.join("icon.rc");
+    let resource = out.join("icon.res");
+    // rc treats backslashes as escapes, so the path doubles them.
+    let quoted = icon.display().to_string().replace('\\', "\\\\");
+    std::fs::write(&script, format!("IDI_ICON1 ICON \"{quoted}\"\n")).expect("write icon.rc");
+    let status = Command::new(rc)
+        .arg("/nologo")
+        .arg(format!("/fo{}", resource.display()))
+        .arg(&script)
+        .status()
+        .expect("run rc.exe");
+    assert!(status.success(), "rc.exe failed on {}", script.display());
+    println!("cargo:rustc-link-arg={}", resource.display());
 }

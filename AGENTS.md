@@ -90,6 +90,7 @@ In-game checks need the author. You cannot run the game client. When a task need
 - The Library search filters rows by asset id, kind, and sound. The count reads `n of m` while filtering.
 - The Audio dialog imports several files at once, and dropping several files on the list does the same.
 - Release packaging writes `dist/DingScareStudio-<version>.zip` beside the addon zips when `tools/build-studio.ps1` has produced `target/DingScareStudio.exe`. Without that exe it skips the zip and reports a warning.
+- `tools/build-studio.ps1` renders `tools/dingscare-studio/assets/DingScareStudio.ico` from `logo.png` with Pillow, and both `build.rs` files link it into the app and the launcher. A build without `logo.png` still works and ships no icon.
 
 ## Definition of done for a task
 
