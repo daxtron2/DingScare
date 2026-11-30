@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Both TOCs declare `## Author: Daxtron2`, and the README and licence headers credit the same handle.
 - Studio Library has an Edit dialog for an individual scare's managed sound, duration, and default geometry, without rebuilding its visual media.
 - Removed the finale concept from the addon and Studio, including `SetFinale`, the finale command, max-level finale branching, and the `finaleOnly` pool filter.
 - Removed all built-in placeholder scares and their media. `DefaultPack.lua` is intentionally empty; scares come from user packs. The two custom scares now use sound files copied into `DingScare_UserMedia/media/sounds/`.

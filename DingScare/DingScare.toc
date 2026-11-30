@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: DingScare
 ## Notes: A jump scare on every level-up.
+## Author: Daxtron2
 ## Version: 0.0.1
 ## X-License: MIT
 ## SavedVariables: DingScareDB

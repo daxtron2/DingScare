@@ -2,6 +2,7 @@
 ## Title: DingScare User Media
 ## Version: 0.0.1
 ## Notes: Your own DingScare assets. DingScare updates never touch this folder.
+## Author: Daxtron2
 ## Dependencies: DingScare
 
 Assets.lua
