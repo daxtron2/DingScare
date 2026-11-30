@@ -36,4 +36,4 @@ For your own media, download `DingScareStudio-<version>.zip` and run `DingScareS
 
 ## Credits
 
-DingScare is by TJ Wolschon and released under the MIT License. See `LICENSE` for the full text. The images, flipbooks and sounds in `DingScare_UserMedia` come from the same author.
+DingScare is by Daxtron2 and released under the MIT License. See `LICENSE` for the full text. The images, flipbooks and sounds in `DingScare_UserMedia` come from the same author.
